@@ -1,0 +1,114 @@
+export const SKEW_DEG = 4;
+const t = 40 * Math.tan(SKEW_DEG * Math.PI / 180);
+
+export const MODELS = {
+  block: {
+    size: [60, 40, 50], center: [30, 20, 25],
+    poses: [
+      { p: [25, 35, 30], r: [8, -18, 6] },
+      { p: [25, 0, 30], r: [0, -18, 0] },
+      { p: [25, 0, 0], r: [0, 0, 0] },
+      { p: [0, 0, 0], r: [0, 0, 0] }
+    ],
+    sims: { A: { kind: 'plane', dir: 'y' }, B: { kind: 'plane', dir: 'z' }, C: { kind: 'plane', dir: 'x' } },
+    contacts: {
+      A: [[8, 0, 8], [52, 0, 8], [30, 0, 44]],
+      B: [[8, 0, 0], [52, 0, 0]],
+      C: [[0, 20, 25]]
+    }
+  },
+  skew: {
+    size: [60, 40, 50], center: [30, 20, 25], skewTop: t,
+    poses: [
+      { p: [25, 35, 30], r: [8, -18, 6] },
+      { p: [25, 0, 30], r: [0, -18, 0] },
+      { p: [25, 0, 0], r: [0, 0, 0] },
+      { p: [0, 0, 0], r: [0, 0, 0] }
+    ],
+    alt: { ABC: { p: [0, 0, 0], r: [0, 0, 0] }, BAC: { p: [0, 0, 0], r: [-SKEW_DEG, 0, 0] } },
+    sims: { A: { kind: 'plane', dir: 'y' }, B: { kind: 'plane', dir: 'z' }, C: { kind: 'plane', dir: 'x' } },
+    contactsBy: {
+      ABC: { A: [[8, 0, 8], [52, 0, 8], [30, 0, 44]], B: [[8, 0, 0], [52, 0, 0]], C: [[0, 20, 25]] },
+      BAC: { B: [[8, 8, 0], [52, 8, 0], [30, 34, 0]], A: [[8, 0, 0], [52, 0, 0]], C: [[0, 20, 22]] }
+    },
+    probe: [60, 40, 50]
+  },
+  shaft: {
+    length: 80, radius: 15, flat: 12, center: [40, 0, 0],
+    poses: [
+      { p: [30, 30, 25], r: [35, 15, -10] },
+      { p: [30, 0, 0], r: [35, 0, 0] },
+      { p: [0, 0, 0], r: [35, 0, 0] },
+      { p: [0, 0, 0], r: [0, 0, 0] }
+    ],
+    sims: { A: { kind: 'tube' }, B: { kind: 'plane', dir: 'x' }, C: { kind: 'flat' } }
+  },
+  plate: {
+    rect: [-15, 65, -15, 45], thick: 10, holeR: 6, holes: [[0, 0], [50, 30]], center: [25, 5, 15],
+    poses: [
+      { p: [20, 30, 25], r: [10, 25, -6] },
+      { p: [20, 0, 25], r: [0, 25, 0] },
+      { p: [0, 0, 0], r: [0, 25, 0] },
+      { p: [0, 0, 0], r: [0, 0, 0] }
+    ],
+    pivotAt: { 2: [0, 5, 0] },
+    sims: { A: { kind: 'plane', dir: 'y' }, B: { kind: 'pin', at: [0, 0] }, C: { kind: 'pin', at: [50, 30] } }
+  }
+};
+
+export const ARC = { R: 60, top: 44, cx: 40, width: 80, depth: 40 };
+
+MODELS.posplate = {
+  size: [80, 12, 60], center: [40, 6, 30], hole: { x: 30, z: 25, r: 7 },
+    poses: [0, 1, 2, 3].map(() => ({ p: [0, 0, 0], r: [0, 0, 0] })),
+  sims: { A: { kind: 'plane', dir: 'y' }, B: { kind: 'plane', dir: 'z' }, C: { kind: 'plane', dir: 'x' } },
+  zone: { r: 4, scale: 40 },
+  actual: {
+    ok: [[30.5, -1, 25.4], [28.4, 13, 26.6]],
+    ng: [[30.4, -1, 25.3], [35, 13, 23]]
+  }
+};
+
+MODELS.arcblock = {
+  center: [40, 20, 20], wave: 0.9, lift: 0.4,
+    poses: [0, 1, 2, 3].map(() => ({ p: [0, 0, 0], r: [0, 0, 0] })),
+  sims: { A: { kind: 'plane', dir: 'y' }, B: { kind: 'plane', dir: 'x' } },
+  zone: { half: 2, scale: 10 }
+};
+
+export function arcY(x) {
+  const c = ARC.top - ARC.R;
+  return c + Math.sqrt(ARC.R * ARC.R - (x - ARC.cx) * (x - ARC.cx));
+}
+
+export function poseFor(modelName, step) {
+  const m = MODELS[modelName];
+  if (step.pose && m.alt) return m.alt[step.pose];
+  return m.poses[step.k];
+}
+
+export function rotate(v, rDeg) {
+  let [x, y, z] = v;
+  const [a, b, c] = rDeg.map(d => d * Math.PI / 180);
+  [y, z] = [y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)];
+  [x, z] = [x * Math.cos(b) + z * Math.sin(b), -x * Math.sin(b) + z * Math.cos(b)];
+  [x, y] = [x * Math.cos(c) - y * Math.sin(c), x * Math.sin(c) + y * Math.cos(c)];
+  return [x, y, z];
+}
+
+export function probeHeight(pose) {
+  const v = rotate(MODELS.skew.probe, pose.r);
+  return v[1] + pose.p[1];
+}
+
+export function axisDeviation(which) {
+  const m = MODELS.posplate;
+  const [a, b] = m.actual[which];
+  const at = y => {
+    const t = (y - a[1]) / (b[1] - a[1]);
+    const x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t;
+    return Math.hypot(x - m.hole.x, z - m.hole.z);
+  };
+  const dev = Math.max(at(0), at(m.size[1]));
+  return { dev: dev / m.zone.scale, ok: dev <= m.zone.r };
+}

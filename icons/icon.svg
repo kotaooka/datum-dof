@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#1d5c96"/>
+  <g fill="none" stroke="#ffffff" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M256 300 L256 112" stroke-width="14" opacity=".55"/>
+    <path d="M256 300 L96 392" stroke-width="14" opacity=".55"/>
+    <path d="M256 300 L416 392" stroke-width="14" opacity=".55"/>
+    <path d="M256 300 L196 266 L196 186 L256 220 Z M256 220 L316 186 L316 266 L256 300 M196 186 L256 152 L316 186" stroke-width="16" fill="#ffffff" fill-opacity=".18"/>
+  </g>
+  <g fill="#ffffff">
+    <path d="M256 84 l-18 34 h36 z"/>
+    <path d="M78 402 l38 -1 -18 -31 z"/>
+    <path d="M434 402 l-38 -1 18 -31 z"/>
+  </g>
+  <path d="M206 96 a54 22 0 1 0 100 0" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round"/>
+  <path d="M306 96 l-4 -22 -18 14 z" fill="#ffffff"/>
+</svg>

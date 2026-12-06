@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>データムと6自由度の3D学習ツール｜3-2-1・位置度・輪郭度</title>
+<meta name="description" content="データムが部品の6自由度をどう止めるか、三平面データム系・円筒の軸・穴、データムの順番、位置度と面の輪郭度の公差域を、3Dの図で手順を追って学ぶ">
+<link rel="canonical" href="https://kotaooka.github.io/datum-dof/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="QC Workbench">
+<meta property="og:title" content="データムと6自由度の3D学習ツール｜3-2-1・位置度・輪郭度">
+<meta property="og:description" content="データムが部品の6自由度をどう止めるか、三平面データム系・円筒の軸・穴、データムの順番、位置度と面の輪郭度の公差域を、3Dの図で手順を追って学ぶ">
+<meta property="og:url" content="https://kotaooka.github.io/datum-dof/">
+<meta property="og:image" content="https://kotaooka.github.io/datum-dof/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="データム自由度ビューア：6自由度、三平面データム系、位置度・面の輪郭度の公差域">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1d5c96" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#11161b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="データム自由度">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<script>
+  try { const t = localStorage.getItem("qc-workbench-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { }
+</script>
+<style>
+:root {
+  --bg: #eef1f4; --surface: #ffffff; --ink: #15212c; --ink2: #475563; --muted: #74818e; --line: #d5dce3;
+  --accent: #1d5c96; --accent-ink: #ffffff; --accent-weak: #e1ebf5;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #8c5bd6; --grid: #e4e9ee;
+  --part: #c3ccd6;
+  --ok: #17703a; --ok-weak: #e2f2e7; --ng: #ad2a22; --ng-weak: #f8e4e2;
+  --f-ui: "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, "Consolas", monospace;
+  --r: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161b; --surface: #19212a; --ink: #e6ecf2; --ink2: #a9b5c1; --muted: #7d8996; --line: #2b3641;
+    --accent: #6ba6df; --accent-ink: #0d1620; --accent-weak: #1c2f43;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #a07ae0; --grid: #253039;
+    --part: #5d6a78;
+    --ok: #57c483; --ok-weak: #163222; --ng: #f07a70; --ng-weak: #3a1c1a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161b; --surface: #19212a; --ink: #e6ecf2; --ink2: #a9b5c1; --muted: #7d8996; --line: #2b3641;
+  --accent: #6ba6df; --accent-ink: #0d1620; --accent-weak: #1c2f43;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #a07ae0; --grid: #253039;
+  --part: #5d6a78;
+  --ok: #57c483; --ok-weak: #163222; --ng: #f07a70; --ng-weak: #3a1c1a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { text-autospace: normal; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-ui); font-size: 15px; line-height: 1.6; -webkit-text-size-adjust: 100%; }
+.num { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-weight: 500; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-inline: 16px; padding-block: 0 40px; }
+
+header.top { background: var(--bg); border-bottom: 1px solid var(--line); }
+.top-in { max-width: 1120px; margin: 0 auto; padding-inline: 16px; padding-block: 12px 0; }
+.brand { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+.brand h1 { font-size: 1.15rem; margin: 0; letter-spacing: .02em; line-height: 30px; height: 30px; }
+.brand .home, .brand .crumb, .brand .std { line-height: 20px; height: 20px; }
+.brand .theme { height: 30px; line-height: 20px; }
+.brand .std { font-size: .78rem; color: var(--muted); }
+.brand .home { font-size: .78rem; color: var(--muted); text-decoration: none; margin-right: -6px; }
+.brand .home:hover { color: var(--accent); text-decoration: underline; }
+.brand .crumb { font-size: .78rem; color: var(--muted); margin-right: -6px; }
+.brand .theme { margin-left: auto; }
+nav.tabs { display: flex; gap: 4px; margin-top: 10px; min-height: 43px; overflow-x: auto; scrollbar-width: none; }
+nav.tabs::-webkit-scrollbar { display: none; }
+nav.tabs button { flex: 0 0 auto; line-height: 22px; border: 0; background: none; color: var(--ink2); font: inherit; font-size: .92rem; padding: 8px 12px 10px; cursor: pointer; border-bottom: 3px solid transparent; }
+nav.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 700; }
+nav.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); min-width: 0; }
+.btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: .9rem; padding: 7px 14px; border-radius: var(--r); cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.btn.small { font-size: .8rem; padding: 4px 10px; }
+.btn:disabled { opacity: .45; cursor: default; border-color: var(--line); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; margin-top: 16px; align-items: start; }
+.stage { overflow: hidden; }
+.view { position: relative; height: 470px; touch-action: none; cursor: grab; }
+.view:active { cursor: grabbing; }
+.view canvas { display: block; }
+.view .labels { position: absolute; inset: 0; pointer-events: none; }
+.view-tools { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 8px; z-index: 2; }
+.view-tools .btn:not(.primary) { background: color-mix(in srgb, var(--surface) 88%, transparent); }
+.nogl { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--ink2); font-size: .9rem; }
+.view-note { position: absolute; right: 12px; bottom: 12px; font-size: .74rem; color: var(--ink2); z-index: 2; pointer-events: none; }
+.tag { font-family: var(--f-num); font-weight: 500; font-size: 13px; color: var(--ink); background: var(--surface); border: 2px solid; width: 24px; height: 24px; display: grid; place-items: center; }
+.dof-l { font-family: var(--f-num); font-weight: 500; font-size: 13px; color: var(--accent); }
+.dof-l.moving { color: var(--accent-ink); background: var(--accent); border-radius: 3px; padding: 0 4px; }
+.measure { font-family: var(--f-num); font-weight: 500; font-size: 12px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); padding: 1px 6px; border-radius: 3px; transform: translateX(50%); }
+
+.dof { display: grid; grid-template-columns: auto repeat(3, 1fr); grid-template-rows: minmax(36px, auto) minmax(44px, auto) minmax(44px, auto); border-top: 1px solid var(--line); }
+.dof > div { padding: 8px 10px; border-left: 1px solid var(--line); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dof > div:nth-child(-n+4) { border-top: 0; }
+.dof > div:nth-child(4n+1) { border-left: 0; font-size: .8rem; color: var(--ink2); }
+.dof .sym { font-family: var(--f-num); font-weight: 500; font-size: 1.05rem; width: 1.1em; }
+.dof .st { font-size: .82rem; }
+.dof .free .st { color: var(--accent); font-weight: 700; }
+.dof .fixed .st, .dof .fixed .sym { color: var(--muted); }
+.by { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 2px solid; font-family: var(--f-num); font-weight: 500; font-size: .78rem; color: var(--ink); }
+.dof .new { background: var(--accent-weak); }
+.dof .new .st { color: var(--ink); font-weight: 700; }
+.dof .na .st, .dof .na .sym { color: var(--muted); }
+.dof .na .st { font-size: .74rem; }
+.dof .moving { box-shadow: inset 0 0 0 2px var(--accent); }
+.count { min-height: 38px; padding: 8px 12px; font-size: .82rem; color: var(--ink2); border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.count b { color: var(--ink); }
+
+.lesson { padding: 16px 18px; min-height: 380px; }
+.layout:not(.ready) .lesson, .layout:not(.ready) .dof, .layout:not(.ready) .count { visibility: hidden; }
+.progress { display: flex; align-items: center; gap: 2px; font-size: .78rem; color: var(--ink2); min-height: 24px; }
+.progress > span:first-child { margin-right: 4px; }
+.progress > .num { margin-left: 4px; }
+.progress .dot { width: 24px; height: 24px; border: 0; padding: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.progress .dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.progress .dot[aria-current="step"]::before { background: var(--accent); }
+.lesson h2 { font-size: 1.05rem; margin: 8px 0 10px; line-height: 1.45; }
+.lesson p { margin: 0 0 .8em; color: var(--ink); }
+.lesson .order { margin: 4px 0 14px; padding: 10px 12px; border-radius: var(--r); background: var(--bg); font-size: .86rem; }
+.lesson .order .chain { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 4px; }
+.lesson .order .item { display: inline-flex; align-items: center; gap: 6px; }
+.lesson .order .by { width: 18px; height: 18px; font-size: .72rem; }
+.lesson .order .arrow { color: var(--muted); }
+.nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.nav .btn { min-width: 7em; }
+
+.ted { font-family: var(--f-num); font-weight: 500; font-size: 12px; color: var(--ink); background: var(--surface); border: 1px solid var(--ink); padding: 0 4px; line-height: 1.4; }
+.ted.off { opacity: .35; }
+.zone-l, .act-l { font-size: 12px; color: var(--ink2); background: color-mix(in srgb, var(--surface) 80%, transparent); padding: 0 4px; border-radius: 3px; white-space: nowrap; }
+.fcf { display: inline-flex; vertical-align: middle; border: 1.5px solid var(--ink); margin: 0 2px; line-height: 1.5; }
+.fcf > span { padding: 0 6px; border-left: 1.5px solid var(--ink); display: inline-flex; align-items: center; font-family: var(--f-num); font-weight: 500; font-size: .88rem; }
+.fcf > span:first-child { border-left: 0; }
+.fcf svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.verdict { padding: 8px 12px; border-radius: var(--r); font-size: .9rem; }
+.verdict.ok { background: var(--ok-weak); }
+.verdict.ok b { color: var(--ok); }
+.verdict.ng { background: var(--ng-weak); }
+.verdict.ng b { color: var(--ng); }
+footer { margin-top: 32px; font-size: .78rem; color: var(--muted); }
+footer a { color: inherit; }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+  .view { height: min(46vh, 420px); min-height: 280px; }
+  .wrap { padding-inline: 10px; }
+  .top-in { padding-inline: 12px; }
+  .brand .std { display: none; }
+}
+@media (max-width: 520px) {
+  .dof > div { padding: 6px 6px; gap: 4px; }
+  .dof > div:nth-child(4n+1) { font-size: .72rem; }
+  .dof .st { font-size: .74rem; }
+  .view-note { display: none; }
+}
+@media print { header.top, footer, .view-tools { display: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <a class="home" href="https://kotaooka.github.io/qc-workbench/" title="QC Workbench（ツール一覧）へ戻る">QC Workbench</a><span class="crumb" aria-hidden="true">›</span><h1>データム自由度ビューア</h1>
+      <span class="std">JIS B 0022 / JIS B 0021 / ASME Y14.5</span>
+      <button class="btn small theme" id="themeBtn" type="button" aria-label="表示テーマを切り替え">表示：自動</button>
+    </div>
+    <nav class="tabs" role="tablist" id="chapters"></nav>
+  </div>
+</header>
+<main class="wrap">
+  <div class="layout">
+    <section class="box stage" aria-label="3Dの図">
+      <div class="view" id="view">
+        <div class="view-tools">
+          <button class="btn primary small" id="playBtn" type="button">動かしてみる</button>
+          <button class="btn small" id="resetBtn" type="button">視点を戻す</button>
+        </div>
+        <div class="view-note">ドラッグで回転・ホイールで拡大</div>
+      </div>
+      <div class="dof" id="dof" aria-label="6自由度の状態"></div>
+      <div class="count" id="count"></div>
+    </section>
+    <section class="box lesson" aria-live="polite">
+      <div class="progress" id="progress"></div>
+      <h2 id="title"></h2>
+      <div id="order"></div>
+      <div id="body"></div>
+      <div class="nav">
+        <button class="btn" id="prevBtn" type="button">← 前へ</button>
+        <button class="btn primary" id="nextBtn" type="button">次へ →</button>
+      </div>
+    </section>
+  </div>
+  <footer>
+    <a href="https://github.com/kotaooka/datum-dof">GitHub</a> ・ MIT License<span class="support"> ・ <a href="https://buymeacoffee.com/kotaooka" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> 開発を応援する（Buy Me a Coffee）</a></span>
+  </footer>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
