@@ -101,14 +101,19 @@ export function probeHeight(pose) {
   return v[1] + pose.p[1];
 }
 
+export function actualAt(which, y) {
+  const [a, b] = MODELS.posplate.actual[which];
+  const t = (y - a[1]) / (b[1] - a[1]);
+  return [a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
 export function axisDeviation(which) {
   const m = MODELS.posplate;
-  const [a, b] = m.actual[which];
-  const at = y => {
-    const t = (y - a[1]) / (b[1] - a[1]);
-    const x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t;
-    return Math.hypot(x - m.hole.x, z - m.hole.z);
-  };
-  const dev = Math.max(at(0), at(m.size[1]));
-  return { dev: dev / m.zone.scale, ok: dev <= m.zone.r };
+  const ends = [0, m.size[1]].map(y => {
+    const at = actualAt(which, y);
+    const d = Math.hypot(at[0] - m.hole.x, at[1] - m.hole.z);
+    return { y, at, d, in: d <= m.zone.r };
+  });
+  const worst = ends[0].d >= ends[1].d ? ends[0] : ends[1];
+  return { dev: worst.d / m.zone.scale, ok: ends.every(e => e.in), ends, worst, top: ends[1].at };
 }

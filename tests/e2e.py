@@ -113,6 +113,28 @@ with sync_playwright() as p:
         pg.wait_for_timeout(100)
         cls = pg.evaluate("document.querySelector('.verdict')?.className")
         check(f'{key} の判定', cls == ('verdict ok' if ok else 'verdict ng'), str(cls))
+        pts = pg.evaluate("[...document.querySelectorAll('.labels .pt')].map(e => e.className.replace('pt ', ''))")
+        check(f'{key} の軸の両端の点', sorted(pts) == (['ok', 'ok'] if ok else ['ng', 'ok']), str(pts))
+        dev = pg.evaluate("[document.querySelector('.labels .dev-l')?.textContent, document.querySelector('.verdict .num')?.textContent]")
+        check(f'{key} のずれの表示が判定と同じ', dev[0] is not None and dev[0] == dev[1], str(dev))
+        drift = pg.evaluate("""() => {
+          const v = document.getElementById('view').viewer;
+          const top = v.step.verdict.top;
+          const pos = v.inner.children[0].geometry.attributes.position;
+          let worst = 0, n = 0;
+          for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+            if (Math.abs(y - 12) > 1e-6) continue;
+            const d = Math.hypot(x - top[0], z - top[1]);
+            if (d < 9) { worst = Math.max(worst, Math.abs(d - 7)); n++; }
+          }
+          return [n, worst];
+        }""")
+        check(f'{key} の穴の上のふちが実際の軸の上端を囲む', drift[0] > 0 and drift[1] < 1e-3, str(drift))
+    pg.evaluate("location.hash = '#pos-2'")
+    pg.wait_for_timeout(100)
+    n_pts = pg.evaluate("document.querySelectorAll('.labels .pt, .labels .dev-l').length")
+    check('pos-2（判定なし）には端の点とずれの表示を出さない', n_pts == 0, str(n_pts))
 
     SAMPLE = """async ([zone, pt]) => {
       const v = document.getElementById('view').viewer;

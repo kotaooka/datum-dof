@@ -1,1 +1,1 @@
-self.VERSION = "1.0.1";
+self.VERSION = "1.0.2";

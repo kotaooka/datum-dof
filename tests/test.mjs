@@ -1,6 +1,6 @@
 import { constrain, zoneConstrain } from '../js/dof.js';
 import { SETS, CHAPTERS, ZONES } from '../js/steps.js';
-import { MODELS, poseFor, probeHeight, SKEW_DEG, axisDeviation } from '../js/models.js';
+import { MODELS, poseFor, probeHeight, SKEW_DEG, axisDeviation, actualAt } from '../js/models.js';
 
 let pass = 0, fail = 0;
 function eq(name, got, want) {
@@ -36,6 +36,15 @@ eq('輪郭度 |A|B|：動ける', zone('prof', 2).free, []);
 
 eq('位置度：合格の例は公差域の中', axisDeviation('ok').ok, true);
 eq('位置度：不合格の例は公差域の外', axisDeviation('ng').ok, false);
+[['ok', 0, 30.35, 25.48571], ['ok', 12, 28.55, 26.51429], ['ng', 0, 30.72857, 25.13571], ['ng', 12, 34.67143, 23.16429]].forEach(([w, y, x, z]) => {
+  const p = actualAt(w, y);
+  near(`位置度：${w} の軸の y=${y} での x`, p[0], x, 1e-4);
+  near(`位置度：${w} の軸の y=${y} での z`, p[1], z, 1e-4);
+});
+near('位置度：合格の例のずれ（直径）は φ0.1048', axisDeviation('ok').dev * 2, 0.1048, 1e-4);
+near('位置度：不合格の例のずれ（直径）は φ0.2510', axisDeviation('ng').dev * 2, 0.2510, 1e-4);
+eq('位置度：合格の例は両端とも中', axisDeviation('ok').ends.map(e => e.in), [true, true]);
+eq('位置度：不合格の例は下の端が中・上の端が外', axisDeviation('ng').ends.map(e => e.in), [true, false]);
 near('位置度：公差域の半径は φ0.2 の半分を40倍したもの', MODELS.posplate.zone.r, 0.1 * MODELS.posplate.zone.scale, 1e-9);
 near('輪郭度：公差域の片側は 0.4 の半分を10倍したもの', MODELS.arcblock.zone.half, 0.2 * MODELS.arcblock.zone.scale, 1e-9);
 
