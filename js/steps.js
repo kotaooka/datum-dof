@@ -11,8 +11,8 @@ export const SETS = {
 };
 
 export const ZONES = {
-  pos: { set: 'pos', relevant: ['x', 'z', 'u', 'w'], symbol: 'position', value: 'φ0.2', pivot: [30, 6, 25] },
-  prof: { set: 'prof', relevant: ['x', 'y', 'u', 'v', 'w'], symbol: 'profile', value: '0.4', pivot: [40, 44, 20] }
+  pos: { set: 'pos', relevant: ['x', 'z', 'u', 'w'], symbol: 'position', value: 'φ0.2' },
+  prof: { set: 'prof', relevant: ['x', 'y', 'u', 'v', 'w'], symbol: 'profile', value: '0.4' }
 };
 
 export const CHAPTERS = [

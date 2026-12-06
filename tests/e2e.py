@@ -1,4 +1,4 @@
-import functools, http.server, json, sys, threading
+import functools, http.server, json, re, sys, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -83,8 +83,10 @@ with sync_playwright() as p:
     pg.goto(URL)
     pg.wait_for_selector('#view canvas')
     for key, want in EXPECT.items():
+        prev = pg.evaluate("[location.hash, document.querySelector('#title').textContent]")
         pg.evaluate(f"location.hash = '#{key}'")
-        pg.wait_for_function(f"location.hash === '#{key}' && document.querySelector('#title').textContent.length > 0")
+        if prev[0] != f'#{key}':
+            pg.wait_for_function("t => document.querySelector('#title').textContent !== t", arg=prev[1])
         pg.wait_for_timeout(80)
         got = pg.evaluate(READ_TABLE)
         check(f'{key} の6自由度の表', got == want, f'\n  got:  {got}\n  want: {want}')
@@ -112,22 +114,23 @@ with sync_playwright() as p:
         cls = pg.evaluate("document.querySelector('.verdict')?.className")
         check(f'{key} の判定', cls == ('verdict ok' if ok else 'verdict ng'), str(cls))
 
-    SAMPLE = """async ([zone]) => {
+    SAMPLE = """async ([zone, pt]) => {
       const v = document.getElementById('view').viewer;
       v.start(v.step.state.free);
-      const out = [], seen = new Set();
+      const out = [], seen = new Set(), pts = [];
       const t0 = performance.now();
       while (performance.now() - t0 < 1600 * v.step.state.free.length) {
         await new Promise(r => requestAnimationFrame(r));
         const o = zone ? v.zoneOuter : v.wiggle;
         const base = zone ? v.zonePivot : v.pivot;
-        const local = zone ? o.position.clone() : o.position.clone();
+        const local = o.position.clone();
         out.push({ p: [local.x - base[0], local.y - base[1], local.z - base[2]], q: [o.quaternion.x, o.quaternion.y, o.quaternion.z] });
         const m = document.querySelector('#dof .moving .sym');
         if (m) seen.add(m.textContent.trim());
+        if (pt) { v.inner.updateWorldMatrix(true, false); pts.push(v.inner.localToWorld(new v.inner.position.constructor(...pt)).toArray()); }
       }
       v.stop();
-      return { out, seen: [...seen], free: v.step.state.free, poseQ: v.pose.quaternion.toArray() };
+      return { out, pts, seen: [...seen], free: v.step.state.free, poseQ: v.pose.quaternion.toArray() };
     }"""
 
     def rot_local(q, vec):
@@ -143,7 +146,10 @@ with sync_playwright() as p:
                                          ('pos-2', True, [1], [0, 1, 2]), ('prof-2', True, [1], [0, 2])]:
         pg.evaluate(f"location.hash = '#{key}'")
         pg.wait_for_timeout(900)
-        r = pg.evaluate(SAMPLE, [zone])
+        r = pg.evaluate(SAMPLE, [zone, [0, 5, 0] if key == 'plate-2' else None])
+        if r['pts']:
+            drift = max(max(abs(a - b) for a, b in zip(q, r['pts'][0])) for q in r['pts'])
+            check(f'{key}：ピンの位置（回転の中心）は動かない', drift < 1e-4, f'{drift:.2e}')
         worst_t = 0
         worst_r = 0
         moved = 0
@@ -184,6 +190,14 @@ with sync_playwright() as p:
     pg.evaluate("navigator.serviceWorker.ready.then(() => true)")
     pg.reload()
     pg.wait_for_function("navigator.serviceWorker.controller !== null", timeout=15000)
+    cached = pg.evaluate("""async () => {
+      const name = (await caches.keys()).find(k => k.startsWith('datum-dof-v'));
+      return (await (await caches.open(name)).keys()).map(r => new URL(r.url).pathname);
+    }""")
+    sw_src = (ROOT / 'sw.js').read_text(encoding='utf-8')
+    assets = ['/' + x for x in re.findall(r"'\./([^']*)'", sw_src.split('];')[0])]
+    missing = [x for x in assets if x not in cached]
+    check('sw.js の ASSETS がすべてキャッシュされる', assets and not missing, str(missing))
     ctx.set_offline(True)
     pg.reload()
     pg.wait_for_selector('#view canvas', timeout=15000)

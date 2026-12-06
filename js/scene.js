@@ -181,7 +181,7 @@ export class Viewer {
   }
 
   buildPart(name) {
-    this.inner.clear();
+    this.clearObj(this.inner);
     const g = partGeometry(name);
     this.inner.add(new THREE.Mesh(g, this.mats.part));
     this.inner.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), this.mats.edge));
@@ -230,8 +230,10 @@ export class Viewer {
       const mesh = new THREE.Mesh(g, this.datumMat(letter, 0.14));
       mesh.position.set(45, 0, 0);
       [-55, 0, 55].forEach(x => {
-        const ring = new THREE.LineLoop(new THREE.CircleGeometry(m.radius + 0.4, 64).rotateY(Math.PI / 2), new THREE.LineBasicMaterial({ color: this.colors[letter] }));
-        ring.geometry.deleteAttribute('normal');
+        const rr = m.radius + 0.4;
+        const ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(
+          Array.from({ length: 64 }, (_, i) => new THREE.Vector3(0, Math.cos(i / 64 * 2 * Math.PI) * rr, Math.sin(i / 64 * 2 * Math.PI) * rr))),
+          new THREE.LineBasicMaterial({ color: this.colors[letter] }));
         ring.position.x = x;
         mesh.add(ring);
       });
@@ -304,8 +306,8 @@ export class Viewer {
       this.dim([0, y, m.hole.z], [m.hole.x, y, m.hole.z], String(m.hole.x), [m.hole.x / 2, y, m.hole.z], refs.includes('C'));
       this.dim([m.hole.x, y, 0], [m.hole.x, y, m.hole.z], String(m.hole.z), [m.hole.x, y, m.hole.z / 2], refs.includes('B'));
       const [a, b] = m.actual[step.actual].map(p => new THREE.Vector3(...p));
-      const okv = step.verdict.ok;
-      const act = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: okv ? this.colors.ok : this.colors.ng, transparent: true, depthTest: false }));
+      const col = !step.verdict ? this.colors.ink : step.verdict.ok ? this.colors.ok : this.colors.ng;
+      const act = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: col, transparent: true, depthTest: false }));
       act.renderOrder = 31;
       const al = label('実際の穴の軸', 'act-l');
       al.position.copy(a).add(new THREE.Vector3(14, -4, 6));
@@ -345,7 +347,12 @@ export class Viewer {
   }
 
   clearObj(g) {
-    g.traverse(o => { if (o.isCSS2DObject) o.element.remove(); });
+    const keep = new Set([this.mats.part, this.mats.edge]);
+    g.traverse(o => {
+      if (o.isCSS2DObject) o.element.remove();
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) [].concat(o.material).forEach(m => { if (!keep.has(m)) m.dispose(); });
+    });
     g.clear();
   }
 
@@ -463,6 +470,7 @@ export class Viewer {
     this.wiggle.position.set(...(this.pivot || [0, 0, 0]));
     this.wiggle.quaternion.identity();
     if (this.zonePivot) { this.zoneOuter.position.set(...this.zonePivot); this.zoneOuter.quaternion.identity(); }
+    this.playing = null;
     this.onPlay(null);
   }
 
@@ -488,7 +496,7 @@ export class Viewer {
     }
     if (this.play) {
       const per = 1600;
-      const el = now - this.play.t0;
+      const el = Math.max(0, now - this.play.t0);
       const idx = Math.floor(el / per);
       if (idx >= this.play.free.length * 2) { this.stop(); }
       else {
@@ -500,7 +508,7 @@ export class Viewer {
           z.quaternion.identity();
           if ('xyz'.includes(d)) z.position.add(AXIS_VEC[d].clone().multiplyScalar(s * 10));
           else z.quaternion.setFromAxisAngle(AXIS_VEC[ROT_AXIS[d]], s * 14 * DEG);
-          this.onPlay(d);
+          if (this.playing !== d) { this.playing = d; this.onPlay(d); }
           this.controls.update();
           this.renderer.render(this.scene, this.camera);
           this.labels.render(this.scene, this.camera);
@@ -511,7 +519,7 @@ export class Viewer {
         const worldDir = a => AXIS_VEC[a].clone().applyQuaternion(this.pose.quaternion.clone().invert());
         if ('xyz'.includes(d)) this.wiggle.position.add(worldDir(d).multiplyScalar(s * 10));
         else this.wiggle.quaternion.setFromAxisAngle(worldDir(ROT_AXIS[d]).normalize(), s * 14 * DEG);
-        this.onPlay(d);
+        if (this.playing !== d) { this.playing = d; this.onPlay(d); }
       }
     }
     this.controls.update();

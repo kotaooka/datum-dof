@@ -44,11 +44,16 @@ const flat = [];
 CHAPTERS.forEach((c, ci) => c.steps.forEach((s, si) => flat.push({ ...s, ci, si })));
 flat.forEach(s => {
   s.state = stateOf(s);
-  if (s.actual) s.verdict = axisDeviation(s.actual);
+  if (s.actual && s.k === SETS[s.set].length) s.verdict = axisDeviation(s.actual);
 });
 
 function hasWebGL() {
-  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return false;
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
+  } catch (e) { return false; }
 }
 let viewer;
 try {
@@ -144,7 +149,7 @@ $('#resetBtn').addEventListener('click', () => viewer.resetView());
 $('#prevBtn').addEventListener('click', () => go(cur - 1));
 $('#nextBtn').addEventListener('click', () => go(cur + 1));
 document.addEventListener('keydown', e => {
-  if (e.target.closest('input, textarea')) return;
+  if (e.target.closest('input, textarea') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   if (e.key === 'ArrowRight') go(cur + 1);
   if (e.key === 'ArrowLeft') go(cur - 1);
 });
@@ -170,12 +175,16 @@ window.addEventListener('storage', e => { if (e.key === THEME_KEY || e.key === n
 applyTheme();
 
 function fromHash() {
-  const m = location.hash.match(/^#([a-z]+)-(\d+)$/);
-  const i = m ? flat.findIndex(s => CHAPTERS[s.ci].id === m[1] && s.si === +m[2] - 1) : 0;
-  return i < 0 ? 0 : i;
+  const m = location.hash.toLowerCase().match(/^#([a-z]+)-(\d+)$/);
+  if (!m) return -1;
+  return flat.findIndex(s => CHAPTERS[s.ci].id === m[1] && s.si === +m[2] - 1);
 }
-window.addEventListener('hashchange', () => { const i = fromHash(); if (i !== cur) go(i); });
-go(fromHash());
+window.addEventListener('hashchange', () => {
+  const i = fromHash();
+  if (i < 0) go(cur);
+  else if (i !== cur) go(i);
+});
+go(Math.max(0, fromHash()));
 document.querySelector('.layout').classList.add('ready');
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
