@@ -10,7 +10,7 @@ version.js               版番号（self.VERSION）。sw.js が読み、キャ�
 js/app.js                画面処理（章と手順、6自由度の表、公差記入枠、表示切替）
 js/steps.js              章・手順の説明文と、手順ごとの部品・データムの組（SETS）・公差域（ZONES）
 js/dof.js                各データムが止める自由度の計算（constrain）と、公差域の自由度（zoneConstrain）。Node でも読める
-js/models.js             部品の寸法・姿勢・接触点、位置度の判定（axisDeviation）、順番を変える章の高さ（probeHeight）
+js/models.js             部品の寸法・姿勢・接触点、位置度の実際の軸の位置（actualAt）と判定（axisDeviation）、順番を変える章の高さ（probeHeight）
 js/scene.js              three.js の3Dの図（部品・実用データム形体・公差域・矢印・寸法）
 js/vendor/three.min.js   three.js から使う部品だけをまとめたもの（tools/vendor_three.mjs で作る）
 sw.js                    オフライン用のキャッシュ処理（Service Worker）
@@ -37,6 +37,7 @@ scripts/check-leaks.py   秘密情報・個人情報の漏れの検査
 | 平面・円筒の軸が止める自由度、データムの順番 | `js/dof.js` の `candidates` | JIS B 0022・ISO 5459・ASME Y14.5 の三平面データム系の説明 | 箇条の番号は原文で未確認 |
 | 実用データム形体（外径は外接する最小の円筒、穴は内接する最大の円筒） | `js/steps.js`（円筒の軸・面と2つの穴の章） | JIS B 0022 の実用データム形体の定義 | 箇条の番号は原文で未確認 |
 | 公差域の形と「関係なし」の向き | `js/steps.js` の `ZONES.relevant` | ISO 17450-1・ISO 5459 の不変クラス（円筒：軸の向きの並進と軸まわりの回転、押し出し面：その向きの並進）。輪郭度の面は円の一部で両端があるため、円弧の中心まわりの回転は関係するものとした（このツールの判断） | 不変クラスの表は原文で未確認 |
+| 位置度の公差域（真位置にあり A に直角な直径 φ0.2 の円筒、RFS）、穴の軸の全体（まっすぐなら両端）が中にあれば合格（境界を含む ≦）、ずれは真位置からの最大の半径方向のずれの2倍（直径）で表す | `js/models.js` の `actualAt`・`axisDeviation`、`js/steps.js`（穴の位置度の章） | JIS B 0021・ISO 1101 の位置度、ASME Y14.5 の position の章。対象の形体は規格では導出した中心線（ISO）または内接する最大の円筒の軸（ASME の RFS）で、このツールでは「穴の軸」と簡単に書いている | 箇条・図の番号は原文で未確認 |
 | データムの無い輪郭度は形状公差、データム付きは姿勢・位置も規制 | `js/steps.js`（面の輪郭度の章） | JIS B 0021・ISO 1101 | 箇条の番号は原文で未確認 |
 
 `tests/test.mjs` の公差域の期待値（関係しない自由度）は、上の不変クラスの説明から書いたもので、`ZONES.relevant` と同じ考えから来ている。原文で不変クラスを確かめたら、この表の状態を直す。
@@ -55,8 +56,8 @@ node tests/test.mjs     # 不一致があれば終了コード 1
 python tests/e2e.py     # Python 3.11 以上、pip install playwright と python -m playwright install chromium
 ```
 
-- `tests/test.mjs`：各章の止まる自由度（3-2-1、4-1-1、順番の入れ替え、公差域）、順番を変える章の高さ（H cos 4° + D sin 4°）、位置度の例の合否、説明文の倍率・数と図の値の一致
-- `tests/e2e.py`：全手順の6自由度の表、前へ／次へ、高さの表示、位置度の判定、「動かしてみる」で止まった向きに動かないこと、スマホ幅、表示切替、オフライン、WebGL が無いときの表示。ヘッドレスの Chromium では SwiftShader で WebGL を描く
+- `tests/test.mjs`：各章の止まる自由度（3-2-1、4-1-1、順番の入れ替え、公差域）、順番を変える章の高さ（H cos 4° + D sin 4°）、位置度の例の合否と実際の軸の両端の位置、説明文の倍率・数と図の値の一致
+- `tests/e2e.py`：全手順の6自由度の表、前へ／次へ、高さの表示、位置度の判定と図（穴の位置・両端の点・ずれの表示）、「動かしてみる」で止まった向きに動かないこと、スマホ幅、表示切替、オフライン、WebGL が無いときの表示。ヘッドレスの Chromium では SwiftShader で WebGL を描く
 
 ## ツールの使い方
 

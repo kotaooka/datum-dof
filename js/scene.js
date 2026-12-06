@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.min.js';
-import { MODELS, poseFor, ARC, arcY } from './models.js';
+import { MODELS, poseFor, ARC, arcY, actualAt } from './models.js';
 import { ROT } from './dof.js';
 
 const DEG = Math.PI / 180;
@@ -16,7 +16,7 @@ function label(text, cls) {
   return new THREE.CSS2DObject(el);
 }
 
-function partGeometry(name) {
+function partGeometry(name, actual) {
   const m = MODELS[name];
   if (name === 'block') {
     const g = new THREE.BoxGeometry(...m.size);
@@ -65,6 +65,16 @@ function partGeometry(name) {
     s.holes.push(h);
     const g = new THREE.ExtrudeGeometry(s, { depth: H, bevelEnabled: false, curveSegments: 64 });
     g.rotateX(-Math.PI / 2);
+    if (actual) {
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        if (Math.abs(Math.hypot(x - m.hole.x, z - m.hole.z) - m.hole.r) > 1e-3) continue;
+        const [ax, az] = actualAt(actual, y);
+        pos.setXYZ(i, x + ax - m.hole.x, y, z + az - m.hole.z);
+      }
+      g.computeVertexNormals();
+    }
     return g;
   }
   if (name === 'arcblock') {
@@ -180,12 +190,13 @@ export class Viewer {
     if (this.step) this.show(this.step, true);
   }
 
-  buildPart(name) {
+  buildPart(name, actual) {
     this.clearObj(this.inner);
-    const g = partGeometry(name);
+    const g = partGeometry(name, actual);
     this.inner.add(new THREE.Mesh(g, this.mats.part));
     this.inner.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), this.mats.edge));
     this.modelName = name;
+    this.partKey = name + ':' + (actual || '');
   }
 
   datumMat(letter, opacity) {
@@ -312,6 +323,21 @@ export class Viewer {
       const al = label('実際の穴の軸', 'act-l');
       al.position.copy(a).add(new THREE.Vector3(14, -4, 6));
       this.simGroup.add(act, al);
+      if (step.verdict) {
+        step.verdict.ends.forEach(e => {
+          const pt = label('', 'pt ' + (e.in ? 'ok' : 'ng'));
+          pt.position.set(e.at[0], e.y, e.at[1]);
+          this.simGroup.add(pt);
+        });
+        const w = step.verdict.worst;
+        const from = new THREE.Vector3(w.at[0], w.y, w.at[1]);
+        const to = new THREE.Vector3(m.hole.x, w.y, m.hole.z);
+        const dl = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, to]), new THREE.LineBasicMaterial({ color: w.in ? this.colors.ok : this.colors.ng, transparent: true, depthTest: false }));
+        dl.renderOrder = 32;
+        const dt = label('φ' + (step.verdict.dev * 2).toFixed(2), 'dev-l ' + (w.in ? 'ok' : 'ng'));
+        dt.position.copy(from).add(new THREE.Vector3(15, 1, 0));
+        this.simGroup.add(dl, dt);
+      }
     }
     if (step.zone === 'prof') {
       const pv = [ARC.cx, ARC.top, ARC.depth / 2];
@@ -434,7 +460,9 @@ export class Viewer {
 
   show(step, instant) {
     const { applied, free } = step.state;
-    if (this.modelName !== step.model) { this.buildPart(step.model); this.resetView(); instant = true; }
+    const actual = step.zone === 'pos' && step.verdict ? step.actual : null;
+    if (this.modelName !== step.model) { this.buildPart(step.model, actual); this.resetView(); instant = true; }
+    else if (this.partKey !== step.model + ':' + (actual || '')) this.buildPart(step.model, actual);
     this.step = step;
     this.stop();
     this.buildSims(step, applied);
