@@ -184,6 +184,19 @@ with sync_playwright() as p:
         check(f'スマホ幅（{theme}）のエラーなし', not errors, str(errors))
         ctx.close()
 
+    for w, h in [(1280, 900), (800, 1000), (390, 844)]:
+        ctx, pg, errors = new_page(b, viewport={'width': w, 'height': h})
+        pg.goto(URL + '#dof-1')
+        pg.wait_for_selector('#view canvas')
+        tops = set()
+        for i in range(20):
+            tops.add(round(pg.evaluate("document.querySelector('#nextBtn').getBoundingClientRect().top + scrollY")))
+            if i < 19:
+                pg.click('#nextBtn')
+                pg.wait_for_timeout(60)
+        check(f'幅 {w}：「次へ」の位置が全手順で同じ', len(tops) == 1, str(sorted(tops)))
+        ctx.close()
+
     ctx = b.new_context()
     pg = ctx.new_page()
     pg.goto(URL.replace('index.html', ''))

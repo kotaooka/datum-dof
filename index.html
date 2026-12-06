@@ -90,7 +90,7 @@ nav.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset
 .btn:disabled { opacity: .45; cursor: default; border-color: var(--line); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; margin-top: 16px; align-items: start; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; margin-top: 16px; align-items: stretch; }
 .stage { overflow: hidden; }
 .view { position: relative; height: 470px; touch-action: none; cursor: grab; }
 .view:active { cursor: grabbing; }
@@ -122,7 +122,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .count { min-height: 38px; padding: 8px 12px; font-size: .82rem; color: var(--ink2); border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .count b { color: var(--ink); }
 
-.lesson { padding: 16px 18px; min-height: 380px; }
+.lesson { padding: 16px 18px; min-height: 380px; display: flex; flex-direction: column; contain: size; }
+#body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#body.more { mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent); }
 .layout:not(.ready) .lesson, .layout:not(.ready) .dof, .layout:not(.ready) .count { visibility: hidden; }
 .progress { display: flex; align-items: center; gap: 2px; font-size: .78rem; color: var(--ink2); min-height: 24px; }
 .progress > span:first-child { margin-right: 4px; }
@@ -137,7 +139,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .lesson .order .item { display: inline-flex; align-items: center; gap: 6px; }
 .lesson .order .by { width: 18px; height: 18px; font-size: .72rem; }
 .lesson .order .arrow { color: var(--muted); }
-.nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; flex: none; }
 .nav .btn { min-width: 7em; }
 
 .ted { font-family: var(--f-num); font-weight: 500; font-size: 12px; color: var(--ink); background: var(--surface); border: 1px solid var(--ink); padding: 0 4px; line-height: 1.4; }
@@ -156,7 +158,11 @@ footer { margin-top: 32px; font-size: .78rem; color: var(--muted); }
 footer a { color: inherit; }
 
 @media (max-width: 900px) {
-  .layout { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; align-items: start; }
+  .lesson { contain: none; min-height: 0; }
+  #body { overflow: visible; }
+  .lesson .progress { order: -2; }
+  .lesson .nav { order: -1; margin: 6px 0 4px; }
   .view { height: min(46vh, 420px); min-height: 280px; }
   .wrap { padding-inline: 10px; }
   .top-in { padding-inline: 12px; }
@@ -167,6 +173,7 @@ footer a { color: inherit; }
   .dof > div:nth-child(4n+1) { font-size: .72rem; }
   .dof .st { font-size: .74rem; }
   .view-note { display: none; }
+  .count { flex-direction: column; gap: 2px; }
 }
 @media print { header.top, footer, .view-tools { display: none !important; } }
 </style>
