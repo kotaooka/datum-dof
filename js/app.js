@@ -82,7 +82,7 @@ function renderDof(step, moving) {
   const { by, added } = step.state;
   const rows = [['並進', ['x', 'y', 'z']], ['回転', ['u', 'v', 'w']]];
   let h = '<div></div><div>x軸</div><div>y軸</div><div>z軸</div>';
-  h = h.replace(/<div>([xyz])軸<\/div>/g, '<div style="font-size:.78rem;color:var(--muted)">$1 軸</div>');
+  h = h.replace(/<div>([xyz])軸<\/div>/g, '<div style="font-size:.78rem;color:var(--ink2)">$1 軸</div>');
   rows.forEach(([name, ds]) => {
     h += `<div>${name}</div>`;
     ds.forEach(d => {
@@ -176,5 +176,6 @@ function fromHash() {
 }
 window.addEventListener('hashchange', () => { const i = fromHash(); if (i !== cur) go(i); });
 go(fromHash());
+document.querySelector('.layout').classList.add('ready');
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});
