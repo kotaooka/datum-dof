@@ -1,0 +1,180 @@
+import { CHAPTERS, SETS, ZONES } from './steps.js';
+import { constrain, zoneConstrain, DOFS } from './dof.js';
+import { axisDeviation } from './models.js';
+import { Viewer } from './scene.js';
+
+const $ = s => document.querySelector(s);
+const NAME = { x: 'x', y: 'y', z: 'z', u: 'u', v: 'v', w: 'w' };
+const DATUM_VAR = { A: 'var(--s1)', B: 'var(--s2)', C: 'var(--s3)' };
+
+const SYMBOL = {
+  position: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.2"/><path d="M8 1.2v13.6M1.2 8h13.6"/></svg>',
+  profile: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.5a6 6 0 0 1 12 0z"/></svg>'
+};
+const SYMBOL_NAME = { position: '位置度', profile: '面の輪郭度' };
+
+export function fcf(key, k) {
+  const z = ZONES[key];
+  const ds = SETS[z.set].slice(0, k).map(f => `<span class="d">${f.label}</span>`).join('');
+  const text = `${SYMBOL_NAME[z.symbol]} ${z.value}${k ? ' ' + SETS[z.set].slice(0, k).map(f => f.label).join(' ') : ''}`;
+  return `<span class="fcf" role="img" aria-label="${text}"><span class="sym">${SYMBOL[z.symbol]}</span><span class="num">${z.value}</span>${ds}</span>`;
+}
+
+export function stateOf(step) {
+  const set = SETS[step.set];
+  if (step.zone) {
+    const applied = set.slice(0, step.k);
+    const z = zoneConstrain(applied, ZONES[step.zone].relevant);
+    return { applied, by: z.by, added: [], free: z.free, na: z.na, chain: z.steps.slice(0, step.k), zone: true };
+  }
+  const { steps } = constrain(set);
+  const applied = set.slice(0, step.k);
+  const by = {};
+  steps.slice(0, step.k).forEach(s => s.added.forEach(d => { by[d] = s.label; }));
+  return {
+    applied, by,
+    added: step.k ? steps[step.k - 1].added : [],
+    free: DOFS.filter(d => !(d in by)),
+    na: [],
+    chain: steps.slice(0, step.k)
+  };
+}
+
+const flat = [];
+CHAPTERS.forEach((c, ci) => c.steps.forEach((s, si) => flat.push({ ...s, ci, si })));
+flat.forEach(s => {
+  s.state = stateOf(s);
+  if (s.actual) s.verdict = axisDeviation(s.actual);
+});
+
+function hasWebGL() {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
+}
+let viewer;
+try {
+  if (!hasWebGL()) throw new Error('no webgl');
+  viewer = new Viewer($('#view'));
+  $('#view').viewer = viewer;
+} catch (e) {
+  $('#view').insertAdjacentHTML('beforeend', '<p class="nogl">この端末のブラウザでは3Dの図を表示できません。説明と自由度の表は使えます。</p>');
+  $('#playBtn').hidden = true;
+  $('#resetBtn').hidden = true;
+  document.querySelector('.view-note').hidden = true;
+  viewer = { show() {}, applyTheme() {}, start() {}, stop() {}, resetView() {}, play: null, dofLabels: {} };
+}
+let cur = 0;
+
+const tabs = $('#chapters');
+CHAPTERS.forEach((c, ci) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.setAttribute('role', 'tab');
+  b.textContent = c.name;
+  b.addEventListener('click', () => go(flat.findIndex(s => s.ci === ci)));
+  tabs.appendChild(b);
+});
+
+function datumBox(letter) {
+  return `<span class="by" style="border-color:${DATUM_VAR[letter]}">${letter}</span>`;
+}
+
+function renderDof(step, moving) {
+  const { by, added } = step.state;
+  const rows = [['並進', ['x', 'y', 'z']], ['回転', ['u', 'v', 'w']]];
+  let h = '<div></div><div>x軸</div><div>y軸</div><div>z軸</div>';
+  h = h.replace(/<div>([xyz])軸<\/div>/g, '<div style="font-size:.78rem;color:var(--muted)">$1 軸</div>');
+  rows.forEach(([name, ds]) => {
+    h += `<div>${name}</div>`;
+    ds.forEach(d => {
+      if (step.state.na.includes(d)) { h += `<div class="na"><span class="sym">${NAME[d]}</span><span class="st">― 関係なし</span></div>`; return; }
+      const fixed = d in by;
+      const cls = [fixed ? 'fixed' : 'free', added.includes(d) ? 'new' : '', moving === d ? 'moving' : ''].join(' ');
+      h += `<div class="${cls}"><span class="sym">${NAME[d]}</span><span class="st">${fixed ? '止' : '自由'}</span>${fixed ? datumBox(by[d]) : ''}</div>`;
+    });
+  });
+  $('#dof').innerHTML = h;
+  const nFree = step.state.free.length, nAll = 6 - step.state.na.length;
+  const who = step.state.zone ? '公差域の自由度' : '部品の自由度';
+  $('#count').innerHTML = `<span>${who}：止まっている <b class="num">${nAll - nFree}</b> / ${nAll}</span><span>動ける向き：<b>${nFree ? step.state.free.join('・') : 'なし'}</b></span>`;
+}
+
+function renderOrder(step) {
+  const { chain } = step.state;
+  if (!chain.length) { $('#order').innerHTML = step.state.zone ? '<div class="order">参照するデータム：なし</div>' : ''; return; }
+  const items = chain.map((c, i) => `<span class="item">${datumBox(c.label)}<span>${['第1', '第2', '第3'][i]}：<b>${c.added.length ? c.added.join('・') : 'なし'}</b>${c.added.length ? `（${c.added.length}つ）` : ''}</span></span>`);
+  $('#order').innerHTML = `<div class="order">${step.state.zone ? '公差域で止まった自由度' : '止まった自由度'}<div class="chain">${items.join('<span class="arrow">→</span>')}</div></div>`;
+}
+
+function go(i) {
+  cur = Math.max(0, Math.min(flat.length - 1, i));
+  const step = flat[cur];
+  [...tabs.children].forEach((b, ci) => b.setAttribute('aria-selected', String(ci === step.ci)));
+  const ch = CHAPTERS[step.ci];
+  $('#progress').innerHTML = `<span>${ch.name}</span>` + ch.steps.map((s, si) =>
+    `<button class="dot" type="button" aria-label="${si + 1}番目" ${si === step.si ? 'aria-current="step"' : ''} data-si="${si}"></button>`).join('') +
+    `<span class="num">${step.si + 1} / ${ch.steps.length}</span>`;
+  $('#progress').querySelectorAll('.dot').forEach(d => d.addEventListener('click', () => go(flat.findIndex(s => s.ci === step.ci && s.si === +d.dataset.si))));
+  $('#title').textContent = step.title;
+  renderOrder(step);
+  $('#body').innerHTML = step.body.map(p => `<p>${p}</p>`).join('').replace(/<span data-fcf="(\w+):(\d)"><\/span>/g, (_, k, n) => fcf(k, +n));
+  if (step.verdict) {
+    const v = step.verdict;
+    $('#body').insertAdjacentHTML('afterbegin', `<p class="verdict ${v.ok ? 'ok' : 'ng'}"><b>${v.ok ? '○ 合格' : '✕ 不合格'}</b>　軸のずれ（直径で）<span class="num">φ${(v.dev * 2).toFixed(2)}</span>／公差 <span class="num">φ0.2</span></p>`);
+  }
+  renderDof(step);
+  $('#prevBtn').disabled = cur === 0;
+  $('#nextBtn').disabled = cur === flat.length - 1;
+  $('#nextBtn').textContent = cur < flat.length - 1 && flat[cur + 1].ci !== step.ci ? `次へ：${CHAPTERS[flat[cur + 1].ci].name} →` : '次へ →';
+  $('#playBtn').disabled = !step.state.free.length;
+  $('#playBtn').textContent = '動かしてみる';
+  viewer.show(step);
+  history.replaceState(null, '', `#${ch.id}-${step.si + 1}`);
+}
+
+viewer.onPlay = d => {
+  renderDof(flat[cur], d);
+  Object.entries(viewer.dofLabels || {}).forEach(([k, lb]) => lb.element.classList.toggle('moving', k === d));
+  $('#playBtn').textContent = d ? '止める' : '動かしてみる';
+};
+
+$('#playBtn').addEventListener('click', () => {
+  if (viewer.play) viewer.stop(); else viewer.start(flat[cur].state.free);
+});
+$('#resetBtn').addEventListener('click', () => viewer.resetView());
+$('#prevBtn').addEventListener('click', () => go(cur - 1));
+$('#nextBtn').addEventListener('click', () => go(cur + 1));
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea')) return;
+  if (e.key === 'ArrowRight') go(cur + 1);
+  if (e.key === 'ArrowLeft') go(cur - 1);
+});
+
+const THEMES = ['auto', 'light', 'dark'], THEME_LABEL = { auto: '表示：自動', light: '表示：ライト', dark: '表示：ダーク' };
+const THEME_KEY = 'qc-workbench-theme';
+const readTheme = () => { try { const t = localStorage.getItem(THEME_KEY); return THEMES.includes(t) ? t : 'auto'; } catch (e) { return 'auto'; } };
+const mq = matchMedia('(prefers-color-scheme: dark)');
+let theme = readTheme();
+function applyTheme() {
+  if (theme === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.resolved = theme === 'auto' ? (mq.matches ? 'dark' : 'light') : theme;
+  $('#themeBtn').textContent = THEME_LABEL[theme];
+  viewer.applyTheme();
+}
+$('#themeBtn').addEventListener('click', () => {
+  theme = THEMES[(THEMES.indexOf(theme) + 1) % 3];
+  try { localStorage.setItem(THEME_KEY, theme); } catch (e) { }
+  applyTheme();
+});
+mq.addEventListener('change', () => { if (theme === 'auto') applyTheme(); });
+window.addEventListener('storage', e => { if (e.key === THEME_KEY || e.key === null) { theme = readTheme(); applyTheme(); } });
+applyTheme();
+
+function fromHash() {
+  const m = location.hash.match(/^#([a-z]+)-(\d+)$/);
+  const i = m ? flat.findIndex(s => CHAPTERS[s.ci].id === m[1] && s.si === +m[2] - 1) : 0;
+  return i < 0 ? 0 : i;
+}
+window.addEventListener('hashchange', () => { const i = fromHash(); if (i !== cur) go(i); });
+go(fromHash());
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});

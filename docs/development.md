@@ -1,0 +1,85 @@
+# 開発者向け情報（datum-dof）
+
+利用者向けの説明は [README.md](../README.md) にあります。仕様は [SPEC.md](../SPEC.md)。
+
+## ファイル構成
+
+```
+index.html               画面（スタイルを含む）
+version.js               版番号（self.VERSION）。sw.js が読み、キャッシュ名に使う。release workflow もここから読む
+js/app.js                画面処理（章と手順、6自由度の表、公差記入枠、表示切替）
+js/steps.js              章・手順の説明文と、手順ごとの部品・データムの組（SETS）・公差域（ZONES）
+js/dof.js                各データムが止める自由度の計算（constrain）と、公差域の自由度（zoneConstrain）。Node でも読める
+js/models.js             部品の寸法・姿勢・接触点、位置度の判定（axisDeviation）、順番を変える章の高さ（probeHeight）
+js/scene.js              three.js の3Dの図（部品・実用データム形体・公差域・矢印・寸法）
+js/vendor/three.min.js   three.js から使う部品だけをまとめたもの（tools/vendor_three.mjs で作る）
+sw.js                    オフライン用のキャッシュ処理（Service Worker）
+manifest.webmanifest     アプリとして追加するための設定
+icons/                   アプリアイコン（icon.svg から tools/make_icons.py で作る）
+og.png                   SNS 共有用の画像（tools/make_og.py で作る）
+docs/screenshots/        README 用のスクリーンショット（tools/screenshots.py で撮る）
+design/                  最初のデザイン案とアイコン案
+tests/test.mjs           自由度の計算・説明文・寸法の整合のテスト（Node）
+tests/e2e.py             ブラウザでの全手順の確認（Playwright）
+scripts/check-leaks.py   秘密情報・個人情報の漏れの検査
+```
+
+## 座標と記号
+
+- y が上向き。回転は x 軸まわりを u、y 軸まわりを v、z 軸まわりを w（ASME Y14.5 の記号）
+- 寸法は mm。部品の姿勢は `{ p: [x, y, z], r: [u, v, w]（度） }` で、回転は x → y → z の順に掛ける（three.js の Euler の順序 `ZYX`）
+
+## 手順を足すとき
+
+1. `js/steps.js` の `CHAPTERS` に手順を足す（`model`・`set`・`k`、公差域の章は `zone`）
+2. 新しい部品なら `js/models.js` に寸法・姿勢（`poses[k]`）・実用データム形体（`sims`）を足し、`js/scene.js` の `partGeometry` に形を足す
+3. `tests/test.mjs` と `tests/e2e.py` の期待値を、規格・教科書の説明から足す（自分で計算した値を期待値にしない）
+4. `version.js` を上げる
+
+## テスト
+
+```
+node tests/test.mjs     # 不一致があれば終了コード 1
+python tests/e2e.py     # Python 3.11 以上、pip install playwright と python -m playwright install chromium
+```
+
+- `tests/test.mjs`：各章の止まる自由度（3-2-1、4-1-1、順番の入れ替え、公差域）、順番を変える章の高さ（H cos 4° + D sin 4°）、位置度の例の合否、説明文の倍率・数と図の値の一致
+- `tests/e2e.py`：全手順の6自由度の表、前へ／次へ、高さの表示、位置度の判定、「動かしてみる」で止まった向きに動かないこと、スマホ幅、表示切替、オフライン、WebGL が無いときの表示。ヘッドレスの Chromium では SwiftShader で WebGL を描く
+
+## ツールの使い方
+
+### `tools/vendor_three.mjs`
+
+```
+node tools/vendor_three.mjs
+```
+
+- 一時フォルダに three.js と esbuild を入れ、`js/scene.js` で使っている `THREE.xxx` だけを 1 ファイルにまとめて `js/vendor/three.min.js` に書く。版はファイルの先頭の定数
+
+### `tools/screenshots.py`
+
+```
+pip install playwright && python -m playwright install chromium
+npm pack @fontsource/biz-udpgothic @fontsource/ibm-plex-mono  → 展開した 2 つのフォルダを 1 つのフォルダ（FONT_DIR）に置く
+python tools/screenshots.py FONT_DIR
+```
+
+- 画面と同じ字体で撮るため、Google Fonts への要求を FONT_DIR のフォントで返し、読み込めたことを確かめてから撮る
+- ファイルの先頭（サーバー・字体の差し替え）は QC Workbench の全ツールで共通（qc-workbench-new-tool の `references/images.md`）
+
+### `tools/make_og.py`
+
+- SNS 共有用の画像 og.png（1200×630）を作る。Pillow と BIZ UDPゴシックの TTF（Windows に入っていれば指定不要）
+
+```
+python tools/make_og.py [TTF のフォルダ]
+```
+
+### `tools/make_icons.py`
+
+- `icons/icon.svg` から 192・512・マスカブル 512・apple-touch-icon の PNG を作る（Playwright）
+
+## 公開
+
+- GitHub Pages は main ブランチのルートを公開している
+- `version.js` を上げた PR を main にマージすると、`.github/workflows/release.yml` がタグと Release を作る
