@@ -110,6 +110,13 @@ function renderOrder(step) {
   $('#order').innerHTML = `<div class="order">${step.state.zone ? '公差域で止まった自由度' : '止まった自由度'}<div class="chain">${items.join('<span class="arrow">→</span>')}</div></div>`;
 }
 
+function updateMore() {
+  const b = $('#body');
+  b.classList.toggle('more', b.scrollHeight - b.scrollTop - b.clientHeight > 1);
+}
+$('#body').addEventListener('scroll', updateMore, { passive: true });
+new ResizeObserver(updateMore).observe($('#body'));
+
 function go(i) {
   cur = Math.max(0, Math.min(flat.length - 1, i));
   const step = flat[cur];
@@ -126,6 +133,8 @@ function go(i) {
     const v = step.verdict;
     $('#body').insertAdjacentHTML('afterbegin', `<p class="verdict ${v.ok ? 'ok' : 'ng'}"><b>${v.ok ? '○ 合格' : '✕ 不合格'}</b>　軸のずれ（直径で）<span class="num">φ${(v.dev * 2).toFixed(2)}</span>／公差 <span class="num">φ0.2</span></p>`);
   }
+  $('#body').scrollTop = 0;
+  updateMore();
   renderDof(step);
   $('#prevBtn').disabled = cur === 0;
   $('#nextBtn').disabled = cur === flat.length - 1;
