@@ -137,8 +137,9 @@ function go(i) {
   updateMore();
   renderDof(step);
   $('#prevBtn').disabled = cur === 0;
-  $('#nextBtn').disabled = cur === flat.length - 1;
-  $('#nextBtn').textContent = cur < flat.length - 1 && flat[cur + 1].ci !== step.ci ? `次へ：${CHAPTERS[flat[cur + 1].ci].name} →` : '次へ →';
+  const last = cur === flat.length - 1;
+  $('#nextBtn').classList.toggle('primary', !last);
+  $('#nextBtn').textContent = last ? 'はじめに戻る ↺' : flat[cur + 1].ci !== step.ci ? `次へ：${CHAPTERS[flat[cur + 1].ci].name} →` : '次へ →';
   $('#playBtn').disabled = !step.state.free.length;
   $('#playBtn').textContent = '動かしてみる';
   viewer.show(step);
@@ -156,7 +157,7 @@ $('#playBtn').addEventListener('click', () => {
 });
 $('#resetBtn').addEventListener('click', () => viewer.resetView());
 $('#prevBtn').addEventListener('click', () => go(cur - 1));
-$('#nextBtn').addEventListener('click', () => go(cur + 1));
+$('#nextBtn').addEventListener('click', () => go(cur === flat.length - 1 ? 0 : cur + 1));
 document.addEventListener('keydown', e => {
   if (e.target.closest('input, textarea') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   if (e.key === 'ArrowRight') go(cur + 1);
