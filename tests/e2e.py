@@ -97,10 +97,14 @@ with sync_playwright() as p:
     pg.wait_for_timeout(100)
     while True:
         total += 1
-        if pg.is_disabled('#nextBtn'):
+        if pg.inner_text('#nextBtn') == 'はじめに戻る ↺' or total > 20:
             break
         pg.click('#nextBtn')
     check('前へ／次へで全手順をたどれる（20手順）', total == 20, str(total))
+    check('最後の手順で「はじめに戻る」が押せる', not pg.is_disabled('#nextBtn'))
+    pg.click('#nextBtn')
+    pg.wait_for_timeout(100)
+    check('「はじめに戻る」で最初の手順に戻る', pg.evaluate('location.hash') == '#dof-1', pg.evaluate('location.hash'))
 
     for key, want in [('order-2', '40.0 mm'), ('order-3', '43.4 mm')]:
         pg.evaluate(f"location.hash = '#{key}'")
