@@ -156,7 +156,7 @@ with sync_playwright() as p:
       v.start(v.step.state.free, st);
       let best = { a: -1 }, seen = new Set(), rest = null;
       const t0 = performance.now();
-      while (v.play && performance.now() - t0 < 8000) {
+      while (performance.now() - t0 < (st.kind === 'tip' ? 3000 : 1200)) {
         await new Promise(r => requestAnimationFrame(r));
         const q = v.wiggle.quaternion;
         const a = 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI;
@@ -164,8 +164,10 @@ with sync_playwright() as p:
         const m = document.querySelector('#dof .moving .sym');
         if (m) seen.add(m.textContent.trim());
       }
-      const q = v.wiggle.quaternion;
-      return { deg: st.deg, best, seen: [...seen], after: 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI, rest: pts.map(p => world(p[0], p[2])) };
+      const cyc = st.kind === 'tip' ? 3800 : 1200, hold = st.kind === 'tip' ? 1500 : 400, back = st.kind === 'tip' ? 3400 : 1000;
+      const loop = [v.motionAt(hold), v.motionAt(back), v.motionAt(5 * cyc + hold), v.motionAt(5 * cyc + back)];
+      v.stop();
+      return { deg: st.deg, best, seen: [...seen], loop, rest: pts.map(p => world(p[0], p[2])) };
     }"""
     for key, kind, deg in [('tgt-2', 'tip', 10.81), ('tgt-3', 'rock', 4.47), ('tgt-4', 'tip', 7.37)]:
         pg.evaluate(f"location.hash = '#{key}'")
@@ -175,7 +177,7 @@ with sync_playwright() as p:
         r = pg.evaluate(MOTION)
         bst = r['best']
         check(f'{key}：一番傾いたときの角度', abs(bst['a'] - deg) < 0.01, f"{bst['a']:.3f}")
-        check(f'{key}：動き終わると元の姿勢に戻る', r['after'] < 1e-6, str(r['after']))
+        check(f'{key}：元の姿勢に戻り、繰り返す', r['loop'] == [1, 0, 1, 0], str(r['loop']))
         if kind == 'tip':
             low = min(bst['corners'])
             check(f'{key}：倒れた角が定盤（y = 0）に当たって止まる', abs(low) < 0.02, f'{low:.4f}')
@@ -248,6 +250,22 @@ with sync_playwright() as p:
         check(f'{key}：揺れた自由度は自由なものだけ', set(r['seen']) <= set(r['free']) and len(r['seen']) > 0, f"{r['seen']} / {r['free']}")
 
     pg.evaluate("location.hash = '#abc-1'")
+    pg.wait_for_timeout(1200)
+    PLAY = "(() => { const v = document.getElementById('view').viewer; const q = v.wiggle.quaternion, p = v.wiggle.position; const moved = Math.abs(q.x) + Math.abs(q.y) + Math.abs(q.z) + Math.abs(p.x - v.pivot[0]) + Math.abs(p.z - v.pivot[2]); return [!!v.play, document.querySelector('#playBtn').textContent, moved > 1e-3]; })()"
+    check('手順を開くと図が自分で動く', pg.evaluate(PLAY) == [True, '止める', True], str(pg.evaluate(PLAY)))
+    pg.evaluate("document.getElementById('view').viewer.play.t0 -= 60000")
+    pg.wait_for_timeout(100)
+    check('動きは止まらずに繰り返す', pg.evaluate(PLAY)[0] is True, str(pg.evaluate(PLAY)))
+    pg.click('#playBtn')
+    pg.wait_for_timeout(100)
+    check('「止める」で止まる', pg.evaluate(PLAY)[:2] == [False, '動かす'], str(pg.evaluate(PLAY)))
+    pg.evaluate("location.hash = '#abc-2'")
+    pg.wait_for_timeout(1200)
+    check('止めたあとは、手順を変えても止まったまま', pg.evaluate(PLAY)[:2] == [False, '動かす'], str(pg.evaluate(PLAY)))
+    pg.click('#playBtn')
+    pg.wait_for_timeout(300)
+    check('「動かす」でまた動く', pg.evaluate(PLAY)[:2] == [True, '止める'], str(pg.evaluate(PLAY)))
+    pg.evaluate("location.hash = '#abc-1'")
     pg.wait_for_timeout(100)
     before = pg.evaluate("document.getElementById('view').viewer.colors.part")
     pg.click('#themeBtn')
@@ -255,6 +273,14 @@ with sync_playwright() as p:
     after = pg.evaluate("[document.documentElement.dataset.theme, document.getElementById('view').viewer.colors.part, getComputedStyle(document.documentElement).getPropertyValue('--part').trim()]")
     check('表示切替でダークになり、図の色も追いつく', after[0] == 'dark' and after[1] == after[2] == '#5d6a78', f'{before} -> {after}')
     check('ページのエラーなし', not errors, str(errors))
+    ctx.close()
+
+    ctx, pg, errors = new_page(b, viewport={'width': 1280, 'height': 900}, reduced_motion='reduce')
+    pg.goto(URL + '#abc-1')
+    pg.wait_for_selector('#view canvas')
+    pg.wait_for_timeout(1000)
+    st = pg.evaluate("[!!document.getElementById('view').viewer.play, document.querySelector('#playBtn').textContent]")
+    check('「視差効果を減らす」の設定では最初は止まっている', st == [False, '動かす'], str(st))
     ctx.close()
 
     for theme in ['light', 'dark']:

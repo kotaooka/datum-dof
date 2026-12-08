@@ -160,6 +160,7 @@ export class Viewer {
     this.modelName = null;
     this.tween = null;
     this.play = null;
+    this.auto = false;
     this.onPlay = () => {};
     this.resize();
     new ResizeObserver(() => this.resize()).observe(host);
@@ -555,30 +556,42 @@ export class Viewer {
     } else {
       this.tween = { t0: performance.now(), p0: this.pose.position.clone(), q0: this.pose.quaternion.clone(), p, q };
     }
+    if (this.auto) this.startFor(step, instant ? 0 : 700);
   }
 
-  start(free, motion) {
+  startFor(step, delay = 0) {
+    const motion = step.stab && step.stab.kind !== 'stable' ? step.stab : null;
+    this.start(step.state.free, motion, delay);
+  }
+
+  setAuto(on) {
+    this.auto = on;
+    if (on && this.step) this.startFor(this.step); else this.stop();
+  }
+
+  start(free, motion, delay = 0) {
+    const t0 = performance.now() + delay;
     if (motion) {
       const [a, b] = motion.axis.map(([x, z]) => new THREE.Vector3(x, 0, z));
       const u = b.clone().sub(a).normalize();
       const down = new THREE.Vector3().crossVectors(u, new THREE.Vector3(motion.n[0], 0, motion.n[1])).y > 0 ? -1 : 1;
-      this.play = { t0: performance.now(), motion, a, u, sign: down };
+      this.play = { t0, motion, a, u, sign: down };
       return;
     }
     if (!free.length) return;
-    this.play = { t0: performance.now(), free };
+    this.play = { t0, free };
   }
 
   motionAt(el) {
     const { motion } = this.play;
     const ease = k => k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     if (motion.kind === 'tip') {
-      if (el < 1000) return (el / 1000) ** 2;
-      if (el < 2400) return 1;
-      if (el < 3000) return 1 - ease((el - 2400) / 600);
-      return null;
+      const t = el % 3800;
+      if (t < 1000) return (t / 1000) ** 2;
+      if (t < 2400) return 1;
+      if (t < 3000) return 1 - ease((t - 2400) / 600);
+      return 0;
     }
-    if (el >= 3600) return null;
     const p = el % 1200;
     if (p < 200) return ease(p / 200);
     if (p < 600) return 1;
@@ -617,43 +630,32 @@ export class Viewer {
     }
     if (this.play && this.play.motion) {
       const f = this.motionAt(Math.max(0, now - this.play.t0));
-      if (f === null) this.stop();
-      else {
-        const { a, u, sign, motion } = this.play;
-        const q = new THREE.Quaternion().setFromAxisAngle(u, sign * f * motion.deg * DEG);
-        const c = new THREE.Vector3(...this.pivot);
-        this.wiggle.quaternion.copy(q);
-        this.wiggle.position.copy(c.sub(a).applyQuaternion(q).add(a));
-        const d = motion.dof || motion.kind;
-        if (this.playing !== d) { this.playing = d; this.onPlay(d); }
-      }
+      const { a, u, sign, motion } = this.play;
+      const q = new THREE.Quaternion().setFromAxisAngle(u, sign * f * motion.deg * DEG);
+      const c = new THREE.Vector3(...this.pivot);
+      this.wiggle.quaternion.copy(q);
+      this.wiggle.position.copy(c.sub(a).applyQuaternion(q).add(a));
+      const d = motion.dof || motion.kind;
+      if (this.playing !== d) { this.playing = d; this.onPlay(d); }
     } else if (this.play) {
       const per = 1600;
       const el = Math.max(0, now - this.play.t0);
-      const idx = Math.floor(el / per);
-      if (idx >= this.play.free.length * 2) { this.stop(); }
-      else {
-        const d = this.play.free[idx % this.play.free.length];
-        const s = Math.sin((el % per) / per * Math.PI * 2);
-        if (this.zonePivot) {
-          const z = this.zoneOuter;
-          z.position.set(...this.zonePivot);
-          z.quaternion.identity();
-          if ('xyz'.includes(d)) z.position.add(AXIS_VEC[d].clone().multiplyScalar(s * 10));
-          else z.quaternion.setFromAxisAngle(AXIS_VEC[ROT_AXIS[d]], s * 14 * DEG);
-          if (this.playing !== d) { this.playing = d; this.onPlay(d); }
-          this.controls.update();
-          this.renderer.render(this.scene, this.camera);
-          this.labels.render(this.scene, this.camera);
-          return;
-        }
+      const d = this.play.free[Math.floor(el / per) % this.play.free.length];
+      const s = Math.sin((el % per) / per * Math.PI * 2);
+      if (this.zonePivot) {
+        const z = this.zoneOuter;
+        z.position.set(...this.zonePivot);
+        z.quaternion.identity();
+        if ('xyz'.includes(d)) z.position.add(AXIS_VEC[d].clone().multiplyScalar(s * 10));
+        else z.quaternion.setFromAxisAngle(AXIS_VEC[ROT_AXIS[d]], s * 14 * DEG);
+      } else {
         this.wiggle.position.set(...this.pivot);
         this.wiggle.quaternion.identity();
         const worldDir = a => AXIS_VEC[a].clone().applyQuaternion(this.pose.quaternion.clone().invert());
         if ('xyz'.includes(d)) this.wiggle.position.add(worldDir(d).multiplyScalar(s * 10));
         else this.wiggle.quaternion.setFromAxisAngle(worldDir(ROT_AXIS[d]).normalize(), s * 14 * DEG);
-        if (this.playing !== d) { this.playing = d; this.onPlay(d); }
       }
+      if (this.playing !== d) { this.playing = d; this.onPlay(d); }
     }
     this.controls.update();
     this.renderer.render(this.scene, this.camera);

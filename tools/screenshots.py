@@ -44,7 +44,7 @@ def route_fonts(page):
 
 
 def open_page(b, w, h, scale, theme, hash_):
-    ctx = b.new_context(service_workers='block', viewport={'width': w, 'height': h}, device_scale_factor=scale, color_scheme=theme)
+    ctx = b.new_context(service_workers='block', viewport={'width': w, 'height': h}, device_scale_factor=scale, color_scheme=theme, reduced_motion='reduce')
     pg = ctx.new_page()
     route_fonts(pg)
     pg.goto(URL + hash_)
