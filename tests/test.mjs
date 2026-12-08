@@ -1,6 +1,6 @@
-import { constrain, zoneConstrain } from '../js/dof.js';
+import { constrain, zoneConstrain, candidates } from '../js/dof.js';
 import { SETS, CHAPTERS, ZONES } from '../js/steps.js';
-import { MODELS, poseFor, probeHeight, SKEW_DEG, axisDeviation, actualAt, tipOf, rockOf, stability, bottomY } from '../js/models.js';
+import { MODELS, poseFor, probeHeight, SKEW_DEG, axisDeviation, actualAt, tipOf, rockOf, stability, bottomY, pinFit, profileDev, PROFILE } from '../js/models.js';
 
 let pass = 0, fail = 0;
 function eq(name, got, want) {
@@ -109,7 +109,38 @@ for (const s of steps) {
     eq(`${s.ch}「${s.title}」の数`, constrain(SETS[s.set]).steps[s.k - 1].added.length, n);
   }
 }
-eq('章の数', CHAPTERS.length, 8);
+eq('章の数', CHAPTERS.length, 10);
+eq('手順の数', CHAPTERS.reduce((n, c) => n + c.steps.length, 0), 34);
+eq('過剰拘束の章は「面と2つの穴」の後', CHAPTERS.map(c => c.id).indexOf('over'), CHAPTERS.map(c => c.id).indexOf('plate') + 1);
+eq('線の輪郭度の章は最後', CHAPTERS.at(-1).id, 'pline');
+
+const [oA, oB] = SETS.overSkew;
+eq('直角でない2面：B が新しく止めるのは z・v', constrain(SETS.overSkew).steps[1].added, ['z', 'v']);
+eq('直角でない2面：B の候補のうち A が止めた u が二重', candidates(oB, [oA]).filter(d => constrain([oA]).by[d]), ['u']);
+eq('平行な2面で挟む：押さえ板の候補 y・u・w はすべて二重', candidates({ type: 'plane', dir: 'y' }, []).filter(d => constrain(SETS.overClamp).by[d]), ['y', 'u', 'w']);
+const real = { R: 6, r: 5.8, e: 0.6, cB: 0.2 };
+eq('丸ピン2本：穴の間隔が 0.6 長いと入らない', pinFit({ ...real }).ok, false);
+near('丸ピン2本：寄せても C の中心のずれは 0.4', pinFit({ ...real }).offset, 0.4, 1e-9);
+eq('丸ピン2本：ずれが 0.4 以下なら入る', pinFit({ ...real, e: 0.4 }).ok, true);
+const dia = pinFit({ ...real, h: 1.5 });
+eq('削りピン：入る', dia.ok, true);
+near('削りピン：一番遠い点までの距離 √(0.4² + 2·0.4·1.5 + 5.8²)', dia.reach, Math.sqrt(0.16 + 1.2 + 33.64), 1e-9);
+near('削りピン：その値 5.916', dia.reach, 5.916, 0.0005);
+eq('削りピンでも幅が広いと入らない', pinFit({ ...real, h: 3 }).ok, false);
+
+eq('線の輪郭度の公差域：関係なしは y・u・w', zone('pline', 0).na, ['y', 'u', 'w']);
+eq('線の輪郭度 A B C：A は何も止めず、B が z・v、C が x', zone('pline', 3).steps.map(s => s.added), [[], ['z', 'v'], ['x']]);
+eq('面の輪郭度（側面）：関係なしは y', zone('psurf', 0).na, ['y']);
+eq('面の輪郭度（側面）A B C：A が u・w', zone('psurf', 3).steps.map(s => s.added), [['u', 'w'], ['z', 'v'], ['x']]);
+const pd = (kind, datums, variant) => profileDev(kind, datums, variant).dev;
+near('線の輪郭度・データムなし：ずれ 0', pd('line', false, 'top'), 0, 1e-9);
+near('線の輪郭度・A B C：ずれ 0.6', pd('line', true, 'top'), 0.6, 1e-9);
+near('面の輪郭度・データムなし：最良でも s/2 = 0.3', pd('surface', false, 'top'), 0.3, 1e-6);
+near('面の輪郭度・A B C：ずれ 0.6', pd('surface', true, 'top'), 0.6, 1e-9);
+near('稜線だけ・A B C（下半分がずれた部品）：ずれ 0', pd('edge', true, 'bottom'), 0, 1e-9);
+near('稜線だけ・A B C（上半分がずれた部品）：ずれ 0.6', pd('edge', true, 'top'), 0.6, 1e-9);
+eq('合否は片側の許容 0.2 と比べる', ['line:false', 'line:true', 'surface:false', 'surface:true'].map(k => profileDev(k.split(':')[0], k.endsWith('true'), 'top').ok), [true, false, false, false]);
+eq('片側の許容は公差 0.4 の半分', PROFILE.tol / 2, 0.2);
 eq('データムターゲットの章は「順番を変える」の後', CHAPTERS.map(c => c.id).indexOf('tgt'), CHAPTERS.map(c => c.id).indexOf('order') + 1);
 const posText = CHAPTERS.find(c => c.id === 'pos').steps[0].body.join('');
 eq('位置度の説明の倍率', posText.includes(`${MODELS.posplate.zone.scale}倍`), true);

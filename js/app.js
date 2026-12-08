@@ -1,6 +1,6 @@
 import { CHAPTERS, SETS, ZONES } from './steps.js';
 import { constrain, zoneConstrain, DOFS } from './dof.js';
-import { axisDeviation, stability } from './models.js';
+import { axisDeviation, stability, OVER, profileDev } from './models.js';
 import { Viewer } from './scene.js';
 
 const $ = s => document.querySelector(s);
@@ -9,15 +9,17 @@ const DATUM_VAR = { A: 'var(--s1)', B: 'var(--s2)', C: 'var(--s3)' };
 
 const SYMBOL = {
   position: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.2"/><path d="M8 1.2v13.6M1.2 8h13.6"/></svg>',
-  profile: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.5a6 6 0 0 1 12 0z"/></svg>'
+  profile: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.5a6 6 0 0 1 12 0z"/></svg>',
+  line: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.5a6 6 0 0 1 12 0"/></svg>'
 };
-const SYMBOL_NAME = { position: '位置度', profile: '面の輪郭度' };
+const SYMBOL_NAME = { position: '位置度', profile: '面の輪郭度', line: '線の輪郭度' };
 
 export function fcf(key, k) {
   const z = ZONES[key];
   const ds = SETS[z.set].slice(0, k).map(f => `<span class="d">${f.label}</span>`).join('');
   const text = `${SYMBOL_NAME[z.symbol]} ${z.value}${k ? ' ' + SETS[z.set].slice(0, k).map(f => f.label).join(' ') : ''}`;
-  return `<span class="fcf" role="img" aria-label="${text}"><span class="sym">${SYMBOL[z.symbol]}</span><span class="num">${z.value}</span>${ds}</span>`;
+  const ip = z.plane ? `<span class="ipi" role="img" aria-label="交差平面 ${z.plane} に平行"><span>∥</span><span>${z.plane}</span></span>` : '';
+  return `<span class="fcf" role="img" aria-label="${text}"><span class="sym">${SYMBOL[z.symbol]}</span><span class="num">${z.value}</span>${ds}</span>${ip}`;
 }
 
 export function stateOf(step) {
@@ -40,12 +42,14 @@ export function stateOf(step) {
   };
 }
 
+const PROFILE_KIND = { pline: 'line', psurf: 'surface', pedge: 'edge' };
 const flat = [];
 CHAPTERS.forEach((c, ci) => c.steps.forEach((s, si) => flat.push({ ...s, ci, si })));
 flat.forEach(s => {
   s.state = stateOf(s);
   if (s.actual && s.k === SETS[s.set].length) s.verdict = axisDeviation(s.actual);
-  s.stab = stability(SETS[s.set].slice(0, s.k));
+  s.stab = stability(SETS[s.set].slice(0, s.k)) || (s.over ? OVER[s.over] : null);
+  if (PROFILE_KIND[s.zone]) s.pverdict = profileDev(PROFILE_KIND[s.zone], s.k > 0, s.variant);
 });
 
 function hasWebGL() {
@@ -109,7 +113,8 @@ function renderOrder(step) {
   const { chain } = step.state;
   if (!chain.length) { $('#order').innerHTML = step.state.zone ? '<div class="order">参照するデータム：なし</div>' : ''; return; }
   const items = chain.map((c, i) => `<span class="item">${datumBox(c.label)}<span>${['第1', '第2', '第3'][i]}：<b>${c.added.length ? c.added.join('・') : 'なし'}</b>${c.added.length ? `（${c.added.length}つ${c.extra ? `、${c.extra}点は余分` : ''}）` : ''}</span></span>`);
-  $('#order').innerHTML = `<div class="order">${step.state.zone ? '公差域で止まった自由度' : '止まった自由度'}<div class="chain">${items.join('<span class="arrow">→</span>')}</div></div>`;
+  const dup = step.dup ? `<div class="dup">${step.dup}</div>` : '';
+  $('#order').innerHTML = `<div class="order">${step.state.zone ? '公差域で止まった自由度' : '止まった自由度'}<div class="chain">${items.join('<span class="arrow">→</span>')}</div>${dup}</div>`;
 }
 
 function updateMore() {
@@ -123,6 +128,7 @@ const playLabel = () => viewer.auto ? '止める' : '動かす';
 const moves = step => !!step.stab && step.stab.kind !== 'stable';
 
 function stabText(st) {
+  if (st.head) return `<p class="verdict ${st.ok ? 'ok' : 'ng'}"><b>${st.head}</b>　${st.msg}</p>`;
   const deg = `<span class="num">${st.deg?.toFixed(1)}°</span>`;
   if (st.kind === 'stable') return '<p class="verdict ok"><b>○ 安定</b>　重心が、支える点を結ぶ三角形の内側にあります</p>';
   if (st.kind === 'rock') return `<p class="verdict ng"><b>✕ がたつく</b>　2つの姿勢の間を ${deg} 行き来します</p>`;
@@ -147,6 +153,10 @@ function go(i) {
     $('#body').insertAdjacentHTML('afterbegin', `<p class="verdict ${v.ok ? 'ok' : 'ng'}"><b>${v.ok ? '○ 合格' : '✕ 不合格'}</b>　軸のずれ（直径で）<span class="num">φ${(v.dev * 2).toFixed(2)}</span>／公差 <span class="num">φ0.2</span></p>`);
   }
   if (step.stab) $('#body').insertAdjacentHTML('afterbegin', stabText(step.stab));
+  if (step.pverdict) {
+    const v = step.pverdict;
+    $('#body').insertAdjacentHTML('afterbegin', `<p class="verdict ${v.ok ? 'ok' : 'ng'}"><b>${v.ok ? '○ 合格' : '✕ 不合格'}</b>　ずれ <span class="num">${v.dev.toFixed(2)}</span> mm／片側の許容 <span class="num">0.20</span> mm</p>`);
+  }
   $('#body').scrollTop = 0;
   updateMore();
   renderDof(step);
