@@ -60,13 +60,14 @@ let viewer;
 try {
   if (!hasWebGL()) throw new Error('no webgl');
   viewer = new Viewer($('#view'));
+  viewer.auto = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   $('#view').viewer = viewer;
 } catch (e) {
   $('#view').insertAdjacentHTML('beforeend', '<p class="nogl">この端末のブラウザでは3Dの図を表示できません。説明と自由度の表は使えます。</p>');
   $('#playBtn').hidden = true;
   $('#resetBtn').hidden = true;
   document.querySelector('.view-note').hidden = true;
-  viewer = { show() {}, applyTheme() {}, start() {}, stop() {}, resetView() {}, play: null, dofLabels: {} };
+  viewer = { show() {}, applyTheme() {}, start() {}, stop() {}, setAuto() {}, resetView() {}, play: null, auto: false, dofLabels: {} };
 }
 let cur = 0;
 
@@ -118,6 +119,7 @@ function updateMore() {
 $('#body').addEventListener('scroll', updateMore, { passive: true });
 new ResizeObserver(updateMore).observe($('#body'));
 
+const playLabel = () => viewer.auto ? '止める' : '動かす';
 const moves = step => !!step.stab && step.stab.kind !== 'stable';
 
 function stabText(st) {
@@ -153,7 +155,7 @@ function go(i) {
   $('#nextBtn').classList.toggle('primary', !last);
   $('#nextBtn').textContent = last ? 'はじめに戻る ↺' : flat[cur + 1].ci !== step.ci ? `次へ：${CHAPTERS[flat[cur + 1].ci].name} →` : '次へ →';
   $('#playBtn').disabled = !step.state.free.length && !moves(step);
-  $('#playBtn').textContent = '動かしてみる';
+  $('#playBtn').textContent = playLabel();
   viewer.show(step);
   history.replaceState(null, '', `#${ch.id}-${step.si + 1}`);
 }
@@ -161,11 +163,12 @@ function go(i) {
 viewer.onPlay = d => {
   renderDof(flat[cur], d);
   Object.entries(viewer.dofLabels || {}).forEach(([k, lb]) => lb.element.classList.toggle('moving', k === d));
-  $('#playBtn').textContent = d ? '止める' : '動かしてみる';
+  $('#playBtn').textContent = playLabel();
 };
 
 $('#playBtn').addEventListener('click', () => {
-  if (viewer.play) viewer.stop(); else viewer.start(flat[cur].state.free, moves(flat[cur]) ? flat[cur].stab : null);
+  viewer.setAuto(!viewer.auto);
+  $('#playBtn').textContent = playLabel();
 });
 $('#resetBtn').addEventListener('click', () => viewer.resetView());
 $('#prevBtn').addEventListener('click', () => go(cur - 1));
