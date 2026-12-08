@@ -2,6 +2,7 @@ import { CHAPTERS, SETS, ZONES } from './steps.js';
 import { constrain, zoneConstrain, DOFS } from './dof.js';
 import { axisDeviation, stability } from './models.js';
 import { Viewer } from './scene.js';
+import { t, list } from './i18n.js';
 
 const $ = s => document.querySelector(s);
 const NAME = { x: 'x', y: 'y', z: 'z', u: 'u', v: 'v', w: 'w' };
@@ -16,7 +17,7 @@ const SYMBOL_NAME = { position: '位置度', profile: '面の輪郭度' };
 export function fcf(key, k) {
   const z = ZONES[key];
   const ds = SETS[z.set].slice(0, k).map(f => `<span class="d">${f.label}</span>`).join('');
-  const text = `${SYMBOL_NAME[z.symbol]} ${z.value}${k ? ' ' + SETS[z.set].slice(0, k).map(f => f.label).join(' ') : ''}`;
+  const text = `${t(SYMBOL_NAME[z.symbol])} ${z.value}${k ? ' ' + SETS[z.set].slice(0, k).map(f => f.label).join(' ') : ''}`;
   return `<span class="fcf" role="img" aria-label="${text}"><span class="sym">${SYMBOL[z.symbol]}</span><span class="num">${z.value}</span>${ds}</span>`;
 }
 
@@ -63,20 +64,22 @@ try {
   viewer.auto = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   $('#view').viewer = viewer;
 } catch (e) {
-  $('#view').insertAdjacentHTML('beforeend', '<p class="nogl">この端末のブラウザでは3Dの図を表示できません。説明と自由度の表は使えます。</p>');
+  $('#view').insertAdjacentHTML('beforeend', `<p class="nogl">${t('この端末のブラウザでは3Dの図を表示できません。説明と自由度の表は使えます。')}</p>`);
   $('#playBtn').hidden = true;
   $('#resetBtn').hidden = true;
   document.querySelector('.view-note').hidden = true;
   viewer = { show() {}, applyTheme() {}, start() {}, stop() {}, setAuto() {}, resetView() {}, play: null, auto: false, dofLabels: {} };
 }
 let cur = 0;
+const langLink = document.querySelector('a.lang');
+const langHref = langLink?.getAttribute('href');
 
 const tabs = $('#chapters');
 CHAPTERS.forEach((c, ci) => {
   const b = document.createElement('button');
   b.type = 'button';
   b.setAttribute('role', 'tab');
-  b.textContent = c.name;
+  b.textContent = t(c.name);
   b.addEventListener('click', () => go(flat.findIndex(s => s.ci === ci)));
   tabs.appendChild(b);
 });
@@ -88,28 +91,28 @@ function datumBox(letter) {
 function renderDof(step, moving) {
   const { by, added } = step.state;
   const rows = [['並進', ['x', 'y', 'z']], ['回転', ['u', 'v', 'w']]];
-  let h = '<div></div><div>x軸</div><div>y軸</div><div>z軸</div>';
-  h = h.replace(/<div>([xyz])軸<\/div>/g, '<div style="font-size:.78rem;color:var(--ink2)">$1 軸</div>');
+  let h = '<div></div>' + ['x', 'y', 'z'].map(a => `<div style="font-size:.78rem;color:var(--ink2)">${t('{0} 軸', a)}</div>`).join('');
   rows.forEach(([name, ds]) => {
-    h += `<div>${name}</div>`;
+    h += `<div>${t(name)}</div>`;
     ds.forEach(d => {
-      if (step.state.na.includes(d)) { h += `<div class="na"><span class="sym">${NAME[d]}</span><span class="st">― 関係なし</span></div>`; return; }
+      if (step.state.na.includes(d)) { h += `<div class="na"><span class="sym">${NAME[d]}</span><span class="st">${t('― 関係なし')}</span></div>`; return; }
       const fixed = d in by;
       const cls = [fixed ? 'fixed' : 'free', added.includes(d) ? 'new' : '', moving === d ? 'moving' : ''].join(' ');
-      h += `<div class="${cls}"><span class="sym">${NAME[d]}</span><span class="st">${fixed ? '止' : '自由'}</span>${fixed ? datumBox(by[d]) : ''}</div>`;
+      h += `<div class="${cls}"><span class="sym">${NAME[d]}</span><span class="st">${t(fixed ? '止' : '自由')}</span>${fixed ? datumBox(by[d]) : ''}</div>`;
     });
   });
   $('#dof').innerHTML = h;
   const nFree = step.state.free.length, nAll = 6 - step.state.na.length;
-  const who = step.state.zone ? '公差域の自由度' : '部品の自由度';
-  $('#count').innerHTML = `<span>${who}：止まっている <b class="num">${nAll - nFree}</b> / ${nAll}</span><span>動ける向き：<b>${nFree ? step.state.free.join('・') : 'なし'}</b></span>`;
+  const who = t(step.state.zone ? '公差域の自由度' : '部品の自由度');
+  $('#count').innerHTML = `<span>${t('{0}：止まっている <b class="num">{1}</b> / {2}', who, nAll - nFree, nAll)}</span><span>${t('動ける向き：<b>{0}</b>', nFree ? list(step.state.free) : t('なし'))}</span>`;
 }
 
 function renderOrder(step) {
   const { chain } = step.state;
-  if (!chain.length) { $('#order').innerHTML = step.state.zone ? '<div class="order">参照するデータム：なし</div>' : ''; return; }
-  const items = chain.map((c, i) => `<span class="item">${datumBox(c.label)}<span>${['第1', '第2', '第3'][i]}：<b>${c.added.length ? c.added.join('・') : 'なし'}</b>${c.added.length ? `（${c.added.length}つ${c.extra ? `、${c.extra}点は余分` : ''}）` : ''}</span></span>`);
-  $('#order').innerHTML = `<div class="order">${step.state.zone ? '公差域で止まった自由度' : '止まった自由度'}<div class="chain">${items.join('<span class="arrow">→</span>')}</div></div>`;
+  if (!chain.length) { $('#order').innerHTML = step.state.zone ? `<div class="order">${t('参照するデータム：なし')}</div>` : ''; return; }
+  const count = c => !c.added.length ? '' : c.extra ? t('（{0}つ、{1}点は余分）', c.added.length, c.extra) : t('（{0}つ）', c.added.length);
+  const items = chain.map((c, i) => `<span class="item">${datumBox(c.label)}<span>${t('{0}：<b>{1}</b>', t(['第1', '第2', '第3'][i]), c.added.length ? list(c.added) : t('なし'))}${count(c)}</span></span>`);
+  $('#order').innerHTML = `<div class="order">${t(step.state.zone ? '公差域で止まった自由度' : '止まった自由度')}<div class="chain">${items.join('<span class="arrow">→</span>')}</div></div>`;
 }
 
 function updateMore() {
@@ -119,15 +122,15 @@ function updateMore() {
 $('#body').addEventListener('scroll', updateMore, { passive: true });
 new ResizeObserver(updateMore).observe($('#body'));
 
-const playLabel = () => viewer.auto ? '止める' : '動かす';
+const playLabel = () => t(viewer.auto ? '止める' : '動かす');
 const moves = step => !!step.stab && step.stab.kind !== 'stable';
 
 function stabText(st) {
   const deg = `<span class="num">${st.deg?.toFixed(1)}°</span>`;
-  if (st.kind === 'stable') return '<p class="verdict ok"><b>○ 安定</b>　重心が、支える点を結ぶ三角形の内側にあります</p>';
-  if (st.kind === 'rock') return `<p class="verdict ng"><b>✕ がたつく</b>　2つの姿勢の間を ${deg} 行き来します</p>`;
-  const why = st.count === 2 ? '2点を結ぶ線のまわりに ' : '重心が三角形の外にあり、';
-  return `<p class="verdict ng"><b>✕ 倒れる</b>　${why}${deg} 傾いて止まります</p>`;
+  if (st.kind === 'stable') return `<p class="verdict ok">${t('<b>○ 安定</b>　重心が、支える点を結ぶ三角形の内側にあります')}</p>`;
+  if (st.kind === 'rock') return `<p class="verdict ng">${t('<b>✕ がたつく</b>　2つの姿勢の間を {0} 行き来します', deg)}</p>`;
+  const why = st.count === 2 ? '<b>✕ 倒れる</b>　2点を結ぶ線のまわりに {0} 傾いて止まります' : '<b>✕ 倒れる</b>　重心が三角形の外にあり、{0} 傾いて止まります';
+  return `<p class="verdict ng">${t(why, deg)}</p>`;
 }
 
 function go(i) {
@@ -135,16 +138,17 @@ function go(i) {
   const step = flat[cur];
   [...tabs.children].forEach((b, ci) => b.setAttribute('aria-selected', String(ci === step.ci)));
   const ch = CHAPTERS[step.ci];
-  $('#progress').innerHTML = `<span>${ch.name}</span>` + ch.steps.map((s, si) =>
-    `<button class="dot" type="button" aria-label="${si + 1}番目" ${si === step.si ? 'aria-current="step"' : ''} data-si="${si}"></button>`).join('') +
+  $('#progress').innerHTML = `<span>${t(ch.name)}</span>` + ch.steps.map((s, si) =>
+    `<button class="dot" type="button" aria-label="${t('{0}番目', si + 1)}" ${si === step.si ? 'aria-current="step"' : ''} data-si="${si}"></button>`).join('') +
     `<span class="num">${step.si + 1} / ${ch.steps.length}</span>`;
   $('#progress').querySelectorAll('.dot').forEach(d => d.addEventListener('click', () => go(flat.findIndex(s => s.ci === step.ci && s.si === +d.dataset.si))));
-  $('#title').textContent = step.title;
+  $('#title').textContent = t(step.title);
   renderOrder(step);
-  $('#body').innerHTML = step.body.map(p => `<p>${p}</p>`).join('').replace(/<span data-fcf="(\w+):(\d)"><\/span>/g, (_, k, n) => fcf(k, +n));
+  $('#body').innerHTML = step.body.map(p => `<p>${t(p)}</p>`).join('').replace(/<span data-fcf="(\w+):(\d)"><\/span>/g, (_, k, n) => fcf(k, +n));
   if (step.verdict) {
     const v = step.verdict;
-    $('#body').insertAdjacentHTML('afterbegin', `<p class="verdict ${v.ok ? 'ok' : 'ng'}"><b>${v.ok ? '○ 合格' : '✕ 不合格'}</b>　軸のずれ（直径で）<span class="num">φ${(v.dev * 2).toFixed(2)}</span>／公差 <span class="num">φ0.2</span></p>`);
+    const dev = `<span class="num">φ${(v.dev * 2).toFixed(2)}</span>`;
+    $('#body').insertAdjacentHTML('afterbegin', `<p class="verdict ${v.ok ? 'ok' : 'ng'}">${t('<b>{0}</b>　軸のずれ（直径で）{1}／公差 {2}', t(v.ok ? '○ 合格' : '✕ 不合格'), dev, '<span class="num">φ0.2</span>')}</p>`);
   }
   if (step.stab) $('#body').insertAdjacentHTML('afterbegin', stabText(step.stab));
   $('#body').scrollTop = 0;
@@ -153,11 +157,12 @@ function go(i) {
   $('#prevBtn').disabled = cur === 0;
   const last = cur === flat.length - 1;
   $('#nextBtn').classList.toggle('primary', !last);
-  $('#nextBtn').textContent = last ? 'はじめに戻る ↺' : flat[cur + 1].ci !== step.ci ? `次へ：${CHAPTERS[flat[cur + 1].ci].name} →` : '次へ →';
+  $('#nextBtn').textContent = last ? t('はじめに戻る ↺') : flat[cur + 1].ci !== step.ci ? t('次へ：{0} →', t(CHAPTERS[flat[cur + 1].ci].name)) : t('次へ →');
   $('#playBtn').disabled = !step.state.free.length && !moves(step);
   $('#playBtn').textContent = playLabel();
   viewer.show(step);
   history.replaceState(null, '', `#${ch.id}-${step.si + 1}`);
+  if (langLink) langLink.setAttribute('href', `${langHref}#${ch.id}-${step.si + 1}`);
 }
 
 viewer.onPlay = d => {
@@ -187,7 +192,7 @@ let theme = readTheme();
 function applyTheme() {
   if (theme === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.resolved = theme === 'auto' ? (mq.matches ? 'dark' : 'light') : theme;
-  $('#themeBtn').textContent = THEME_LABEL[theme];
+  $('#themeBtn').textContent = t(THEME_LABEL[theme]);
   viewer.applyTheme();
 }
 $('#themeBtn').addEventListener('click', () => {
@@ -212,4 +217,4 @@ window.addEventListener('hashchange', () => {
 go(Math.max(0, fromHash()));
 document.querySelector('.layout').classList.add('ready');
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register(new URL('../sw.js', import.meta.url), { updateViaCache: 'none' }).catch(() => {});

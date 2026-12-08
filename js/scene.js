@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.min.js';
 import { MODELS, poseFor, ARC, arcY, actualAt } from './models.js';
 import { ROT } from './dof.js';
+import { t } from './i18n.js';
 
 const DEG = Math.PI / 180;
 const DATUM_VAR = { A: '--s1', B: '--s2', C: '--s3' };
@@ -341,7 +342,7 @@ export class Viewer {
     const drop = new THREE.Line(new THREE.BufferGeometry().setFromPoints([mid.clone().add(lift), g]), new THREE.LineDashedMaterial({ color: this.colors.ink, dashSize: 2, gapSize: 2, transparent: true, depthTest: false }));
     drop.computeLineDistances();
     drop.renderOrder = 24;
-    const gl = label('重心', 'act-l');
+    const gl = label(t('重心'), 'act-l');
     gl.position.copy(g).add(new THREE.Vector3(10, 0, 4));
     this.simGroup.add(outline, dot, drop, gl);
   }
@@ -379,7 +380,7 @@ export class Viewer {
         new THREE.LineDashedMaterial({ color: this.colors.zone, dashSize: 3, gapSize: 2 }));
       axis.computeLineDistances();
       this.zoneOuter.add(axis);
-      const tag = label('公差域', 'zone-l');
+      const tag = label(t('公差域'), 'zone-l');
       tag.position.set(0, H / 2 + 18, 0);
       this.zoneOuter.add(tag);
       this.zonePivot = pv;
@@ -390,7 +391,7 @@ export class Viewer {
       const col = !step.verdict ? this.colors.ink : step.verdict.ok ? this.colors.ok : this.colors.ng;
       const act = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: col, transparent: true, depthTest: false }));
       act.renderOrder = 31;
-      const al = label('実際の穴の軸', 'act-l');
+      const al = label(t('実際の穴の軸'), 'act-l');
       al.position.copy(a).add(new THREE.Vector3(14, -4, 6));
       this.simGroup.add(act, al);
       if (step.verdict) {
@@ -417,7 +418,7 @@ export class Viewer {
         this.zoneOuter.add(sh);
         this.zoneOuter.add(new THREE.LineSegments(new THREE.EdgesGeometry(arcSheet(R, pv), 20), edge));
       });
-      const tag = label('公差域', 'zone-l');
+      const tag = label(t('公差域'), 'zone-l');
       tag.position.set(0, 10, -ARC.depth / 2);
       this.zoneOuter.add(tag);
       this.zonePivot = pv;
