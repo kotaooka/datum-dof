@@ -27,6 +27,11 @@ EXPECT = {
     'abc-3': {'x': 'C', 'y': 'A', 'z': 'B', 'u': 'A', 'v': 'B', 'w': 'A'},
     'order-2': {'x': 'C', 'y': 'A', 'z': 'B', 'u': 'A', 'v': 'B', 'w': 'A'},
     'order-3': {'x': 'C', 'y': 'A', 'z': 'B', 'u': 'B', 'v': 'B', 'w': 'A'},
+    'tgt-1': {'x': '自由', 'y': 'A', 'z': '自由', 'u': 'A', 'v': '自由', 'w': 'A'},
+    'tgt-2': {'x': '自由', 'y': 'A', 'z': '自由', 'u': '自由', 'v': '自由', 'w': 'A'},
+    'tgt-3': {'x': '自由', 'y': 'A', 'z': '自由', 'u': 'A', 'v': '自由', 'w': 'A'},
+    'tgt-4': {'x': '自由', 'y': 'A', 'z': '自由', 'u': 'A', 'v': '自由', 'w': 'A'},
+    'tgt-5': {'x': 'C', 'y': 'A', 'z': 'B', 'u': 'A', 'v': 'B', 'w': 'A'},
     'shaft-1': {'x': '自由', 'y': 'A', 'z': 'A', 'u': '自由', 'v': 'A', 'w': 'A'},
     'shaft-2': {'x': 'B', 'y': 'A', 'z': 'A', 'u': '自由', 'v': 'A', 'w': 'A'},
     'shaft-3': {'x': 'B', 'y': 'A', 'z': 'A', 'u': 'C', 'v': 'A', 'w': 'A'},
@@ -91,16 +96,16 @@ with sync_playwright() as p:
         got = pg.evaluate(READ_TABLE)
         check(f'{key} の6自由度の表', got == want, f'\n  got:  {got}\n  want: {want}')
     n_steps = pg.evaluate("document.querySelectorAll('nav.tabs button').length")
-    check('章のタブが7つ', n_steps == 7, str(n_steps))
+    check('章のタブが8つ', n_steps == 8, str(n_steps))
     total = 0
     pg.evaluate("location.hash = '#dof-1'")
     pg.wait_for_timeout(100)
     while True:
         total += 1
-        if pg.inner_text('#nextBtn') == 'はじめに戻る ↺' or total > 20:
+        if pg.inner_text('#nextBtn') == 'はじめに戻る ↺' or total > 25:
             break
         pg.click('#nextBtn')
-    check('前へ／次へで全手順をたどれる（20手順）', total == 20, str(total))
+    check('前へ／次へで全手順をたどれる（25手順）', total == 25, str(total))
     check('最後の手順で「はじめに戻る」が押せる', not pg.is_disabled('#nextBtn'))
     pg.click('#nextBtn')
     pg.wait_for_timeout(100)
@@ -139,6 +144,59 @@ with sync_playwright() as p:
     pg.wait_for_timeout(100)
     n_pts = pg.evaluate("document.querySelectorAll('.labels .pt, .labels .dev-l').length")
     check('pos-2（判定なし）には端の点とずれの表示を出さない', n_pts == 0, str(n_pts))
+
+    MOTION = """async () => {
+      const v = document.getElementById('view').viewer;
+      const st = v.step.stab;
+      const pts = v.step.state.applied[0].pts;
+      const [W, , D] = [60, 40, 50];
+      const up = v.step.warp ? 3 : 0;
+      const bottom = (x, z) => (z / D >= x / W ? up * (z / D - x / W) : 0);
+      const world = (x, z) => { v.inner.updateWorldMatrix(true, false); return v.inner.localToWorld(new v.inner.position.constructor(x, bottom(x, z), z)).y; };
+      v.start(v.step.state.free, st);
+      let best = { a: -1 }, seen = new Set(), rest = null;
+      const t0 = performance.now();
+      while (v.play && performance.now() - t0 < 8000) {
+        await new Promise(r => requestAnimationFrame(r));
+        const q = v.wiggle.quaternion;
+        const a = 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI;
+        if (a > best.a) best = { a, corners: [[0, 0], [60, 0], [60, 50], [0, 50]].map(([x, z]) => world(x, z)), pins: pts.map(p => world(p[0], p[2])) };
+        const m = document.querySelector('#dof .moving .sym');
+        if (m) seen.add(m.textContent.trim());
+      }
+      const q = v.wiggle.quaternion;
+      return { deg: st.deg, best, seen: [...seen], after: 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI, rest: pts.map(p => world(p[0], p[2])) };
+    }"""
+    for key, kind, deg in [('tgt-2', 'tip', 10.81), ('tgt-3', 'rock', 4.47), ('tgt-4', 'tip', 7.37)]:
+        pg.evaluate(f"location.hash = '#{key}'")
+        pg.wait_for_timeout(300)
+        cls = pg.evaluate("document.querySelector('.verdict')?.className")
+        check(f'{key} は不安定と出る', cls == 'verdict ng', str(cls))
+        r = pg.evaluate(MOTION)
+        bst = r['best']
+        check(f'{key}：一番傾いたときの角度', abs(bst['a'] - deg) < 0.01, f"{bst['a']:.3f}")
+        check(f'{key}：動き終わると元の姿勢に戻る', r['after'] < 1e-6, str(r['after']))
+        if kind == 'tip':
+            low = min(bst['corners'])
+            check(f'{key}：倒れた角が定盤（y = 0）に当たって止まる', abs(low) < 0.02, f'{low:.4f}')
+            on = sorted(bst['pins'])
+            check(f'{key}：回る線の2点はピンの上に残る', abs(on[0] - 6) < 1e-3 and abs(on[1] - 6) < 1e-3, str(on))
+        else:
+            pins = [round(v, 3) for v in bst['pins']]
+            check(f'{key}：傾いた姿勢では A1・A3・A4 がピンに当たり A2 が浮く', pins[0] == pins[2] == pins[3] == 6 and pins[1] > 6.5, str(pins))
+            rest = [round(v, 3) for v in r['rest']]
+            check(f'{key}：元の姿勢では A1・A2・A3 がピンに当たり A4 にすき間', rest[:3] == [6, 6, 6] and rest[3] > 7, str(rest))
+        if key == 'tgt-2':
+            check('tgt-2：倒れる間は表の u を示す', r['seen'] == ['u'], str(r['seen']))
+    for key, n in [('tgt-1', 3), ('tgt-3', 4), ('tgt-5', 6)]:
+        pg.evaluate(f"location.hash = '#{key}'")
+        pg.wait_for_timeout(200)
+        names = pg.evaluate("[...document.querySelectorAll('.labels .tgt')].map(e => e.textContent)")
+        check(f'{key} のデータムターゲット記入枠が {n} つ', len(names) == n, str(names))
+    pg.evaluate("location.hash = '#tgt-5'")
+    pg.wait_for_timeout(200)
+    st = pg.evaluate("[document.querySelector('.verdict')?.className, document.querySelector('#playBtn').disabled]")
+    check('tgt-5（6点）は安定で、動ける向きが無い', st == ['verdict ok', True], str(st))
 
     SAMPLE = """async ([zone, pt]) => {
       const v = document.getElementById('view').viewer;
@@ -215,9 +273,9 @@ with sync_playwright() as p:
         pg.goto(URL + '#dof-1')
         pg.wait_for_selector('#view canvas')
         tops = set()
-        for i in range(20):
+        for i in range(25):
             tops.add(round(pg.evaluate("document.querySelector('#nextBtn').getBoundingClientRect().top + scrollY")))
-            if i < 19:
+            if i < 24:
                 pg.click('#nextBtn')
                 pg.wait_for_timeout(60)
         check(f'幅 {w}：「次へ」の位置が全手順で同じ', len(tops) == 1, str(sorted(tops)))

@@ -117,3 +117,78 @@ export function axisDeviation(which) {
   const worst = ends[0].d >= ends[1].d ? ends[0] : ends[1];
   return { dev: worst.d / m.zone.scale, ok: ends.every(e => e.in), ends, worst, top: ends[1].at };
 }
+
+MODELS.tblock = {
+  size: [60, 40, 50], center: [30, 20, 25], pin: 6, warp: 3,
+  poses: [0, 1, 2, 3].map(() => ({ p: [0, 6, 0], r: [0, 0, 0] })),
+  sims: { A: { kind: 'targets', dir: 'y' }, B: { kind: 'targets', dir: 'z' }, C: { kind: 'targets', dir: 'x' } }
+};
+
+const corners = () => { const [W, , D] = MODELS.tblock.size; return [[0, 0], [W, 0], [W, D], [0, D]]; };
+const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+
+function hull(p) {
+  const s = [...p].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = list => list.reduce((h, q) => {
+    while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], q) <= 1e-9) h.pop();
+    h.push(q);
+    return h;
+  }, []);
+  const lo = half(s), hi = half([...s].reverse());
+  return lo.slice(0, -1).concat(hi.slice(0, -1));
+}
+
+function tipOver(a, b, g) {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  let n = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
+  if ((g[0] - a[0]) * n[0] + (g[1] - a[1]) * n[1] < 0) n = n.map(v => -v);
+  const d = Math.max(...corners().map(c => (c[0] - a[0]) * n[0] + (c[1] - a[1]) * n[1]));
+  return { stable: false, axis: [a, b], n, d, deg: Math.asin(MODELS.tblock.pin / d) * 180 / Math.PI };
+}
+
+export function tipOf(pts3) {
+  const m = MODELS.tblock;
+  const p = pts3.map(q => [q[0], q[2]]);
+  const g = [m.center[0], m.center[2]];
+  const h = hull(p);
+  if (h.length < 3) return Math.abs(cross(h[0], h[h.length - 1], g)) < 1e-9 ? { stable: true } : tipOver(h[0], h[h.length - 1], g);
+  let worst = null;
+  h.forEach((a, i) => {
+    const b = h[(i + 1) % h.length];
+    const out = -cross(a, b, g) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (out > 1e-9 && (!worst || out > worst.out)) worst = { a, b, out };
+  });
+  return worst ? tipOver(worst.a, worst.b, g) : { stable: true };
+}
+
+export function bottomY(x, z) {
+  const [W, , D] = MODELS.tblock.size;
+  return z / D >= x / W ? MODELS.tblock.warp * (z / D - x / W) : 0;
+}
+
+export function rockOf(pts3) {
+  const p = pts3.map(q => [q[0], q[2]]);
+  const gaps = p.map(q => bottomY(q[0], q[1]));
+  const hi = gaps.findIndex(v => v > 1e-9);
+  if (hi < 0) return null;
+  const a = p[(hi + 1) % 4], b = p[(hi + 3) % 4], c = p[hi];
+  const r = Math.abs(cross(a, b, c)) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  let n = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
+  if ((c[0] - a[0]) * n[0] + (c[1] - a[1]) * n[1] < 0) n = n.map(v => -v);
+  const axis = [a, b].sort((u, v) => u[0] - v[0]);
+  return { gap: gaps[hi], axis, n, deg: Math.atan(gaps[hi] / r) * 180 / Math.PI };
+}
+
+export function stability(set) {
+  const a = set.find(f => f.type === 'points' && f.dir === 'y');
+  if (!a) return null;
+  const count = a.pts.length;
+  const rock = count === 4 ? rockOf(a.pts) : null;
+  if (rock) return { kind: 'rock', count, ...rock };
+  const t = tipOf(a.pts);
+  if (t.stable) return { kind: 'stable', count };
+  const [p, q] = t.axis;
+  const dof = count === 2 ? (Math.abs(p[1] - q[1]) < 1e-9 ? 'u' : Math.abs(p[0] - q[0]) < 1e-9 ? 'w' : null) : null;
+  return { kind: 'tip', count, dof, ...t };
+}

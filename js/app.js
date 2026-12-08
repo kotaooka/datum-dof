@@ -1,6 +1,6 @@
 import { CHAPTERS, SETS, ZONES } from './steps.js';
 import { constrain, zoneConstrain, DOFS } from './dof.js';
-import { axisDeviation } from './models.js';
+import { axisDeviation, stability } from './models.js';
 import { Viewer } from './scene.js';
 
 const $ = s => document.querySelector(s);
@@ -45,6 +45,7 @@ CHAPTERS.forEach((c, ci) => c.steps.forEach((s, si) => flat.push({ ...s, ci, si 
 flat.forEach(s => {
   s.state = stateOf(s);
   if (s.actual && s.k === SETS[s.set].length) s.verdict = axisDeviation(s.actual);
+  s.stab = stability(SETS[s.set].slice(0, s.k));
 });
 
 function hasWebGL() {
@@ -106,7 +107,7 @@ function renderDof(step, moving) {
 function renderOrder(step) {
   const { chain } = step.state;
   if (!chain.length) { $('#order').innerHTML = step.state.zone ? '<div class="order">参照するデータム：なし</div>' : ''; return; }
-  const items = chain.map((c, i) => `<span class="item">${datumBox(c.label)}<span>${['第1', '第2', '第3'][i]}：<b>${c.added.length ? c.added.join('・') : 'なし'}</b>${c.added.length ? `（${c.added.length}つ）` : ''}</span></span>`);
+  const items = chain.map((c, i) => `<span class="item">${datumBox(c.label)}<span>${['第1', '第2', '第3'][i]}：<b>${c.added.length ? c.added.join('・') : 'なし'}</b>${c.added.length ? `（${c.added.length}つ${c.extra ? `、${c.extra}点は余分` : ''}）` : ''}</span></span>`);
   $('#order').innerHTML = `<div class="order">${step.state.zone ? '公差域で止まった自由度' : '止まった自由度'}<div class="chain">${items.join('<span class="arrow">→</span>')}</div></div>`;
 }
 
@@ -116,6 +117,16 @@ function updateMore() {
 }
 $('#body').addEventListener('scroll', updateMore, { passive: true });
 new ResizeObserver(updateMore).observe($('#body'));
+
+const moves = step => !!step.stab && step.stab.kind !== 'stable';
+
+function stabText(st) {
+  const deg = `<span class="num">${st.deg?.toFixed(1)}°</span>`;
+  if (st.kind === 'stable') return '<p class="verdict ok"><b>○ 安定</b>　重心が、支える点を結ぶ三角形の内側にあります</p>';
+  if (st.kind === 'rock') return `<p class="verdict ng"><b>✕ がたつく</b>　2つの姿勢の間を ${deg} 行き来します</p>`;
+  const why = st.count === 2 ? '2点を結ぶ線のまわりに ' : '重心が三角形の外にあり、';
+  return `<p class="verdict ng"><b>✕ 倒れる</b>　${why}${deg} 傾いて止まります</p>`;
+}
 
 function go(i) {
   cur = Math.max(0, Math.min(flat.length - 1, i));
@@ -133,6 +144,7 @@ function go(i) {
     const v = step.verdict;
     $('#body').insertAdjacentHTML('afterbegin', `<p class="verdict ${v.ok ? 'ok' : 'ng'}"><b>${v.ok ? '○ 合格' : '✕ 不合格'}</b>　軸のずれ（直径で）<span class="num">φ${(v.dev * 2).toFixed(2)}</span>／公差 <span class="num">φ0.2</span></p>`);
   }
+  if (step.stab) $('#body').insertAdjacentHTML('afterbegin', stabText(step.stab));
   $('#body').scrollTop = 0;
   updateMore();
   renderDof(step);
@@ -140,7 +152,7 @@ function go(i) {
   const last = cur === flat.length - 1;
   $('#nextBtn').classList.toggle('primary', !last);
   $('#nextBtn').textContent = last ? 'はじめに戻る ↺' : flat[cur + 1].ci !== step.ci ? `次へ：${CHAPTERS[flat[cur + 1].ci].name} →` : '次へ →';
-  $('#playBtn').disabled = !step.state.free.length;
+  $('#playBtn').disabled = !step.state.free.length && !moves(step);
   $('#playBtn').textContent = '動かしてみる';
   viewer.show(step);
   history.replaceState(null, '', `#${ch.id}-${step.si + 1}`);
@@ -153,7 +165,7 @@ viewer.onPlay = d => {
 };
 
 $('#playBtn').addEventListener('click', () => {
-  if (viewer.play) viewer.stop(); else viewer.start(flat[cur].state.free);
+  if (viewer.play) viewer.stop(); else viewer.start(flat[cur].state.free, moves(flat[cur]) ? flat[cur].stab : null);
 });
 $('#resetBtn').addEventListener('click', () => viewer.resetView());
 $('#prevBtn').addEventListener('click', () => go(cur - 1));
