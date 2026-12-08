@@ -26,19 +26,6 @@ function boxGeometry(v) {
   return g;
 }
 
-function cuboid(x0, y0, z0, x1, y1, z1) {
-  return boxGeometry([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]]);
-}
-
-function merge(...gs) {
-  const pos = [];
-  gs.forEach(g => pos.push(...g.attributes.position.array));
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
 const shiftAt = (variant, y) => dxAt(variant, y) * PROFILE.scale;
 
 function rectPoints(x0, x1, z0, z1, y) {
@@ -79,7 +66,10 @@ function partGeometry(name, variant) {
   if (name === 'stepblock') {
     const [W, H, D] = m.size, h = PROFILE.split;
     const lo = shiftAt(variant, 0), up = shiftAt(variant, H);
-    return merge(cuboid(lo, 0, 0, W + lo, h, D), cuboid(up, h, 0, W + up, H, D));
+    const s = new THREE.Shape();
+    [[lo, 0], [W + lo, 0], [W + lo, h], [W + up, h], [W + up, H], [up, H], [up, h], [lo, h]].forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y));
+    s.closePath();
+    return new THREE.ExtrudeGeometry(s, { depth: D, bevelEnabled: false });
   }
   if (name === 'block' || name === 'clampblock') {
     const g = new THREE.BoxGeometry(...m.size);
@@ -770,7 +760,7 @@ export class Viewer {
     if (this.play && this.play.motion && this.play.motion.move) {
       const f = this.motionAt(Math.max(0, now - this.play.t0));
       const { motion } = this.play;
-      const k = motion.invert ? 1 - f : f;
+      const k = now < this.play.t0 ? 0 : motion.invert ? 1 - f : f;
       this.wiggle.quaternion.identity();
       this.wiggle.position.set(...this.pivot).add(new THREE.Vector3(...motion.move).multiplyScalar(k));
       if (this.playing !== motion.kind) { this.playing = motion.kind; this.onPlay(motion.kind); }
