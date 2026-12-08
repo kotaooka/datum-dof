@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.min.js';
-import { MODELS, poseFor, ARC, arcY, actualAt } from './models.js';
+import { MODELS, poseFor, ARC, arcY, actualAt, PROFILE, dxAt } from './models.js';
 import { ROT } from './dof.js';
 import { t } from './i18n.js';
 
@@ -27,6 +27,36 @@ function boxGeometry(v) {
   return g;
 }
 
+const shiftAt = (variant, y) => dxAt(variant, y) * PROFILE.scale;
+
+function rectPoints(x0, x1, z0, z1, y) {
+  return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => new THREE.Vector3(x, y, z));
+}
+
+function ringGeometry(x0, x1, z0, z1, e) {
+  const s = new THREE.Shape();
+  s.moveTo(x0 - e, -(z0 - e)); s.lineTo(x1 + e, -(z0 - e)); s.lineTo(x1 + e, -(z1 + e)); s.lineTo(x0 - e, -(z1 + e)); s.closePath();
+  const h = new THREE.Path();
+  h.moveTo(x0 + e, -(z0 + e)); h.lineTo(x0 + e, -(z1 - e)); h.lineTo(x1 - e, -(z1 - e)); h.lineTo(x1 - e, -(z0 + e)); h.closePath();
+  s.holes.push(h);
+  const g = new THREE.ShapeGeometry(s);
+  g.rotateX(-Math.PI / 2);
+  return g;
+}
+
+function wallGeometry(x0, x1, z0, z1, y0, y1) {
+  const c = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  const pos = [];
+  c.forEach((p, i) => {
+    const q = c[(i + 1) % 4];
+    const v = [[p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]]];
+    [0, 1, 2, 0, 2, 3].forEach(k => pos.push(...v[k]));
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
+
 function partGeometry(name, variant) {
   const m = MODELS[name];
   const actual = name === 'posplate' ? variant : null;
@@ -34,7 +64,15 @@ function partGeometry(name, variant) {
     const [W, H, D] = m.size, up = variant === 'warp' ? m.warp : 0;
     return boxGeometry([[0, 0, 0], [W, 0, 0], [W, 0, D], [0, up, D], [0, H, 0], [W, H, 0], [W, H, D], [0, H, D]]);
   }
-  if (name === 'block') {
+  if (name === 'stepblock') {
+    const [W, H, D] = m.size, h = PROFILE.split;
+    const lo = shiftAt(variant, 0), up = shiftAt(variant, H);
+    const s = new THREE.Shape();
+    [[lo, 0], [W + lo, 0], [W + lo, h], [W + up, h], [W + up, H], [up, H], [up, h], [lo, h]].forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y));
+    s.closePath();
+    return new THREE.ExtrudeGeometry(s, { depth: D, bevelEnabled: false });
+  }
+  if (name === 'block' || name === 'clampblock') {
     const g = new THREE.BoxGeometry(...m.size);
     g.translate(...m.center);
     return g;
@@ -52,11 +90,12 @@ function partGeometry(name, variant) {
     g.rotateY(Math.PI / 2);
     return g;
   }
-  if (name === 'plate') {
+  if (name === 'plate' || name === 'pinplate') {
     const [x0, x1, z0, z1] = m.rect;
     const s = new THREE.Shape();
     s.moveTo(x0, -z0); s.lineTo(x1, -z0); s.lineTo(x1, -z1); s.lineTo(x0, -z1); s.closePath();
-    m.holes.forEach(([hx, hz]) => {
+    const holes = variant === 'spread' ? [m.holes[0], [m.holes[1][0] + m.spread * m.dir[0], m.holes[1][1] + m.spread * m.dir[1]]] : m.holes;
+    holes.forEach(([hx, hz]) => {
       const h = new THREE.Path();
       h.absarc(hx, -hz, m.holeR, 0, Math.PI * 2, true);
       s.holes.push(h);
@@ -180,10 +219,10 @@ export class Viewer {
   }
 
   resetView() {
-    const t = { tblock: [30, 22, 22], block: [30, 18, 22], skew: [30, 18, 22], shaft: [45, 0, 0], plate: [25, 5, 15], posplate: [34, 6, 26], arcblock: [40, 22, 20] }[this.modelName] || [30, 18, 22];
+    const t = { tblock: [30, 22, 22], block: [30, 18, 22], clampblock: [30, 22, 22], pinplate: [25, 8, 15], stepblock: [40, 10, 25], skew: [30, 18, 22], shaft: [45, 0, 0], plate: [25, 5, 15], posplate: [34, 6, 26], arcblock: [40, 22, 20] }[this.modelName] || [30, 18, 22];
     const target = new THREE.Vector3(...t);
-    const k = Math.max(1, 1.45 / (this.camera.aspect || 1.6)) * ({ posplate: 0.45, arcblock: 0.8, tblock: 0.8 }[this.modelName] || 1);
-    const [dx, dy, dz] = this.modelName === 'tblock' ? [245, 70, 120] : [165, 120, 215];
+    const k = Math.max(1, 1.45 / (this.camera.aspect || 1.6)) * ({ posplate: 0.45, arcblock: 0.8, tblock: 0.8, pinplate: 0.6, stepblock: 0.6 }[this.modelName] || 1);
+    const [dx, dy, dz] = { tblock: [245, 70, 120], stepblock: [150, 75, 230] }[this.modelName] || [165, 120, 215];
     this.camera.position.set(target.x + dx * k, target.y + dy * k, target.z + dz * k);
     this.controls.target.copy(target);
     this.controls.update();
@@ -283,12 +322,31 @@ export class Viewer {
       return;
     }
     if (spec.kind === 'pin') {
-      const m = MODELS.plate;
-      const g = new THREE.CylinderGeometry(m.holeR - 0.2, m.holeR - 0.2, 34, 40);
-      const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: this.colors[letter], roughness: 0.4, transparent: true, opacity: 0.75 }));
-      mesh.position.set(spec.at[0], 12, spec.at[1]);
+      const m = MODELS[model];
+      const r = m.pinR || m.holeR - 0.2, h = m.pinH || 34, y0 = -5;
+      const mat = new THREE.MeshStandardMaterial({ color: this.colors[letter], roughness: 0.4, transparent: true, opacity: 0.75 });
+      let g;
+      if (this.step && this.step.diamond && letter === 'C') {
+        const s = new THREE.Shape();
+        for (let i = 0; i < 96; i++) {
+          const th = i / 96 * 2 * Math.PI;
+          const x = Math.max(-m.land, Math.min(m.land, r * Math.cos(th)));
+          i ? s.lineTo(x, r * Math.sin(th)) : s.moveTo(x, r * Math.sin(th));
+        }
+        s.closePath();
+        g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 4 });
+        g.rotateX(-Math.PI / 2);
+        g.rotateY(Math.atan2(-m.dir[1], m.dir[0]));
+        g.translate(0, y0, 0);
+      } else {
+        g = new THREE.CylinderGeometry(r, r, h, 40);
+        g.translate(0, y0 + h / 2, 0);
+      }
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.position.set(spec.at[0], 0, spec.at[1]);
+      mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), new THREE.LineBasicMaterial({ color: this.colors[letter] })));
       this.simGroup.add(mesh);
-      this.addTag(letter, [spec.at[0], 32, spec.at[1]]);
+      this.addTag(letter, [spec.at[0], y0 + h + 6, spec.at[1]]);
     }
   }
 
@@ -361,6 +419,7 @@ export class Viewer {
     this.zoneOuter.position.set(0, 0, 0);
     this.zoneOuter.quaternion.identity();
     this.zonePivot = null;
+    this.bands = null;
     if (!step.zone) return;
     const m = MODELS[step.model];
     const fill = new THREE.MeshBasicMaterial({ color: this.colors.zone, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
@@ -429,7 +488,61 @@ export class Viewer {
       r.position.set(14, arcY(14) + 6, z);
       this.simGroup.add(r);
     }
+    if (['pline', 'psurf', 'pedge'].includes(step.zone)) this.buildProfileZone(step, fill, edge);
     this.zoneOuter.position.set(...this.zonePivot);
+  }
+
+  buildProfileZone(step, fill, edge) {
+    const [W, H, D] = PROFILE.size;
+    const e = PROFILE.tol / 2 * PROFILE.scale;
+    const fixed = step.k > 0;
+    const pv = [W / 2, H / 2, D / 2];
+    const sections = step.zone === 'pedge' ? [H] : PROFILE.sections;
+    const outline = (y, color, dashed) => {
+      const sh = shiftAt(step.variant, y);
+      const mat = dashed
+        ? new THREE.LineDashedMaterial({ color, dashSize: 3, gapSize: 2, transparent: true, depthTest: false })
+        : new THREE.LineBasicMaterial({ color, transparent: true, depthTest: false });
+      const ln = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(rectPoints(sh, W + sh, 0, D, y)), mat);
+      if (dashed) ln.computeLineDistances();
+      ln.renderOrder = 31;
+      this.simGroup.add(ln);
+    };
+    const judge = (y, center) => Math.abs(shiftAt(step.variant, y) - center) <= e + 1e-9 ? this.colors.ok : this.colors.ng;
+    if (step.zone === 'psurf') {
+      const c = fixed ? 0 : PROFILE.step / 2 * PROFILE.scale;
+      this.zonePivot = [pv[0] + c, pv[1], pv[2]];
+      [-e, e].forEach(o => {
+        const g = wallGeometry(-W / 2 - o, W / 2 + o, -D / 2 - o, D / 2 + o, -H / 2 - 1, H / 2 + 1);
+        const sh = new THREE.Mesh(g, fill);
+        sh.renderOrder = 15;
+        this.zoneOuter.add(sh, new THREE.LineSegments(new THREE.EdgesGeometry(g), edge));
+      });
+      const tag = label(t('公差域'), 'zone-l');
+      tag.position.set(-W / 2 - 8, H / 2 + 8, -D / 2);
+      this.zoneOuter.add(tag);
+      sections.forEach(y => outline(y, judge(y, c)));
+      return;
+    }
+    this.zonePivot = pv;
+    this.bands = sections.map(y => {
+      const c = fixed ? 0 : shiftAt(step.variant, y);
+      const g = ringGeometry(-W / 2, W / 2, -D / 2, D / 2, e);
+      const band = new THREE.Group();
+      const mesh = new THREE.Mesh(g, fill);
+      mesh.renderOrder = 15;
+      band.add(mesh);
+      [-e, e].forEach(o => band.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(rectPoints(-W / 2 - o, W / 2 + o, -D / 2 - o, D / 2 + o, 0)), edge)));
+      const base = new THREE.Vector3(c, y - pv[1], 0);
+      band.position.copy(base);
+      this.zoneOuter.add(band);
+      outline(y, judge(y, c));
+      return { obj: band, base };
+    });
+    const tag = label(t('公差域'), 'zone-l');
+    tag.position.set(-W / 2 - 8, sections[sections.length - 1] - pv[1] + 6, -D / 2);
+    this.zoneOuter.add(tag);
+    if (step.zone === 'pedge') outline(5, this.colors.muted, true);
   }
 
   contacts(points, letter) {
@@ -457,6 +570,16 @@ export class Viewer {
     this.clearObj(this.simGroup);
     const m = MODELS[step.model];
     applied.forEach(f => this.sim(f.label, m.sims[f.label], step.model, f));
+    if (step.over === 'clamp') {
+      const top = m.size[1] + m.gap;
+      const g = new THREE.BoxGeometry(84, 4, 70);
+      g.translate(30, top + 2, 25);
+      const plate = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: this.colors.muted, roughness: 0.6, transparent: true, opacity: 0.45, depthWrite: false }));
+      plate.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: this.colors.muted })));
+      const tag = label(t('押さえ板'), 'act-l');
+      tag.position.set(-6, top + 8, 25);
+      this.simGroup.add(plate, tag);
+    }
     const cset = m.contactsBy ? m.contactsBy[step.pose] : m.contacts;
     if (cset) applied.forEach(f => cset[f.label] && this.contacts(cset[f.label], f.label));
     this.probe = null;
@@ -531,16 +654,16 @@ export class Viewer {
 
   show(step, instant) {
     const { applied, free } = step.state;
-    const variant = step.zone === 'pos' && step.verdict ? step.actual : step.warp ? 'warp' : null;
+    const variant = step.zone === 'pos' && step.verdict ? step.actual : step.warp ? 'warp' : step.variant || null;
     this.step = step;
     if (this.modelName !== step.model) { this.buildPart(step.model, variant); this.resetView(); instant = true; }
     else if (this.partKey !== step.model + ':' + (variant || '')) this.buildPart(step.model, variant);
     this.stop();
     this.buildSims(step, applied);
     this.buildZone(step, applied.map(f => f.label));
-    const ghost = !!step.zone || step.model === 'tblock';
+    const ghost = !!step.zone || step.model === 'tblock' || step.model === 'pinplate';
     this.mats.part.transparent = ghost;
-    this.mats.part.opacity = ghost ? ({ pos: 0.35, prof: 0.6 }[step.zone] || 0.72) : 1;
+    this.mats.part.opacity = ghost ? ({ pos: 0.35, prof: 0.6, pinplate: 0.45, pline: 0.5, psurf: 0.5, pedge: 0.5 }[step.zone || step.model] || 0.72) : 1;
     this.mats.part.depthWrite = !ghost;
     this.mats.part.needsUpdate = true;
     this.buildDof(free);
@@ -572,6 +695,11 @@ export class Viewer {
 
   start(free, motion, delay = 0) {
     const t0 = performance.now() + delay;
+    if (motion && motion.move) { this.play = { t0, motion }; return; }
+    if (motion && motion.dir3) {
+      this.play = { t0, motion, a: new THREE.Vector3(...motion.pivot3), u: new THREE.Vector3(...motion.dir3), sign: motion.sign };
+      return;
+    }
     if (motion) {
       const [a, b] = motion.axis.map(([x, z]) => new THREE.Vector3(x, 0, z));
       const u = b.clone().sub(a).normalize();
@@ -605,6 +733,7 @@ export class Viewer {
     this.wiggle.position.set(...(this.pivot || [0, 0, 0]));
     this.wiggle.quaternion.identity();
     if (this.zonePivot) { this.zoneOuter.position.set(...this.zonePivot); this.zoneOuter.quaternion.identity(); }
+    if (this.bands) this.bands.forEach(b => { b.obj.position.copy(b.base); b.obj.quaternion.identity(); });
     this.playing = null;
     this.onPlay(null);
   }
@@ -629,7 +758,14 @@ export class Viewer {
       this.probe.tag.position.copy(base.clone().lerp(w, 0.5)).add(new THREE.Vector3(6, 0, 0));
       this.probe.tag.element.textContent = w.y.toFixed(1) + ' mm';
     }
-    if (this.play && this.play.motion) {
+    if (this.play && this.play.motion && this.play.motion.move) {
+      const f = this.motionAt(Math.max(0, now - this.play.t0));
+      const { motion } = this.play;
+      const k = now < this.play.t0 ? 0 : motion.invert ? 1 - f : f;
+      this.wiggle.quaternion.identity();
+      this.wiggle.position.set(...this.pivot).add(new THREE.Vector3(...motion.move).multiplyScalar(k));
+      if (this.playing !== motion.kind) { this.playing = motion.kind; this.onPlay(motion.kind); }
+    } else if (this.play && this.play.motion) {
       const f = this.motionAt(Math.max(0, now - this.play.t0));
       const { a, u, sign, motion } = this.play;
       const q = new THREE.Quaternion().setFromAxisAngle(u, sign * f * motion.deg * DEG);
@@ -643,7 +779,15 @@ export class Viewer {
       const el = Math.max(0, now - this.play.t0);
       const d = this.play.free[Math.floor(el / per) % this.play.free.length];
       const s = Math.sin((el % per) / per * Math.PI * 2);
-      if (this.zonePivot) {
+      if (this.bands) {
+        this.bands.forEach((b, i) => {
+          const sb = Math.sin((el % per) / per * Math.PI * 2 + i * 1.7);
+          b.obj.position.copy(b.base);
+          b.obj.quaternion.identity();
+          if ('xyz'.includes(d)) b.obj.position.add(AXIS_VEC[d].clone().multiplyScalar(sb * 3));
+          else b.obj.quaternion.setFromAxisAngle(AXIS_VEC[ROT_AXIS[d]], sb * 3.5 * DEG);
+        });
+      } else if (this.zonePivot) {
         const z = this.zoneOuter;
         z.position.set(...this.zonePivot);
         z.quaternion.identity();

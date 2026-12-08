@@ -38,6 +38,10 @@ EXPECT = {
     'plate-1': {'x': '自由', 'y': 'A', 'z': '自由', 'u': 'A', 'v': '自由', 'w': 'A'},
     'plate-2': {'x': 'B', 'y': 'A', 'z': 'B', 'u': 'A', 'v': '自由', 'w': 'A'},
     'plate-3': {'x': 'B', 'y': 'A', 'z': 'B', 'u': 'A', 'v': 'C', 'w': 'A'},
+    'over-1': {'x': '自由', 'y': 'A', 'z': 'B', 'u': 'A', 'v': 'B', 'w': 'A'},
+    'over-2': {'x': '自由', 'y': 'A', 'z': '自由', 'u': 'A', 'v': '自由', 'w': 'A'},
+    'over-3': {'x': 'B', 'y': 'A', 'z': 'B', 'u': 'A', 'v': 'C', 'w': 'A'},
+    'over-4': {'x': 'B', 'y': 'A', 'z': 'B', 'u': 'A', 'v': 'C', 'w': 'A'},
     'pos-1': {'x': 'C', 'y': '―', 'z': 'B', 'u': 'A', 'v': '―', 'w': 'A'},
     'pos-2': {'x': '自由', 'y': '―', 'z': '自由', 'u': 'A', 'v': '―', 'w': 'A'},
     'pos-3': {'x': '自由', 'y': '―', 'z': 'B', 'u': 'A', 'v': '―', 'w': 'A'},
@@ -45,6 +49,11 @@ EXPECT = {
     'prof-1': {'x': '自由', 'y': '自由', 'z': '―', 'u': '自由', 'v': '自由', 'w': '自由'},
     'prof-2': {'x': '自由', 'y': 'A', 'z': '―', 'u': 'A', 'v': '自由', 'w': 'A'},
     'prof-3': {'x': 'B', 'y': 'A', 'z': '―', 'u': 'A', 'v': 'B', 'w': 'A'},
+    'pline-1': {'x': '自由', 'y': '―', 'z': '自由', 'u': '―', 'v': '自由', 'w': '―'},
+    'pline-2': {'x': 'C', 'y': '―', 'z': 'B', 'u': '―', 'v': 'B', 'w': '―'},
+    'pline-3': {'x': '自由', 'y': '―', 'z': '自由', 'u': '自由', 'v': '自由', 'w': '自由'},
+    'pline-4': {'x': 'C', 'y': '―', 'z': 'B', 'u': 'A', 'v': 'B', 'w': 'A'},
+    'pline-5': {'x': 'C', 'y': '―', 'z': 'B', 'u': '―', 'v': 'B', 'w': '―'},
 }
 
 passed, failed = 0, 0
@@ -96,16 +105,16 @@ with sync_playwright() as p:
         got = pg.evaluate(READ_TABLE)
         check(f'{key} の6自由度の表', got == want, f'\n  got:  {got}\n  want: {want}')
     n_steps = pg.evaluate("document.querySelectorAll('nav.tabs button').length")
-    check('章のタブが8つ', n_steps == 8, str(n_steps))
+    check('章のタブが10', n_steps == 10, str(n_steps))
     total = 0
     pg.evaluate("location.hash = '#dof-1'")
     pg.wait_for_timeout(100)
     while True:
         total += 1
-        if pg.inner_text('#nextBtn') == 'はじめに戻る ↺' or total > 25:
+        if pg.inner_text('#nextBtn') == 'はじめに戻る ↺' or total > 34:
             break
         pg.click('#nextBtn')
-    check('前へ／次へで全手順をたどれる（25手順）', total == 25, str(total))
+    check('前へ／次へで全手順をたどれる（34手順）', total == 34, str(total))
     check('最後の手順で「はじめに戻る」が押せる', not pg.is_disabled('#nextBtn'))
     pg.click('#nextBtn')
     pg.wait_for_timeout(100)
@@ -199,6 +208,82 @@ with sync_playwright() as p:
     pg.wait_for_timeout(200)
     st = pg.evaluate("[document.querySelector('.verdict')?.className, document.querySelector('#playBtn').disabled]")
     check('tgt-5（6点）は安定で、動ける向きが無い', st == ['verdict ok', True], str(st))
+
+    for key, cls, txt, dup in [('over-1', 'verdict ng', '4.0°', 'u は A と B の両方'), ('over-2', 'verdict ng', 'すき間', 'y・u・w'),
+                               ('over-3', 'verdict ng', '入らない', 'B と C を結ぶ向き'), ('over-4', 'verdict ok', '入る', None)]:
+        pg.evaluate(f"location.hash = '#{key}'")
+        pg.wait_for_timeout(200)
+        got = pg.evaluate("[document.querySelector('.verdict')?.className, document.querySelector('.verdict')?.textContent, document.querySelector('.order .dup')?.textContent ?? null]")
+        check(f'{key} の判定', got[0] == cls and txt in got[1], str(got))
+        check(f'{key} の二重に止める自由度の注記', (dup is None and got[2] is None) or (dup is not None and got[2] is not None and dup in got[2]), str(got[2]))
+    DROP = """async () => {
+      const v = document.getElementById('view').viewer;
+      v.start(v.step.state.free, v.step.stab);
+      const ys = [];
+      const t0 = performance.now();
+      while (performance.now() - t0 < 1600) {
+        await new Promise(r => requestAnimationFrame(r));
+        v.inner.updateWorldMatrix(true, false);
+        ys.push(v.inner.localToWorld(new v.inner.position.constructor(0, 0, 0)).y);
+      }
+      const loop = [v.motionAt(1500), v.motionAt(3400)];
+      v.stop();
+      return { min: Math.min(...ys), max: Math.max(...ys), loop };
+    }"""
+    for key, rest in [('over-3', 15), ('over-4', 0)]:
+        pg.evaluate(f"location.hash = '#{key}'")
+        pg.wait_for_timeout(900)
+        r = pg.evaluate(DROP)
+        check(f'{key}：板が下りて y = {rest} で止まる', abs(r['min'] - rest) < 0.01 and r['max'] > rest + 10, str(r))
+        check(f'{key}：上から下りる動きを繰り返す', r['loop'] == [1, 0], str(r['loop']))
+    pg.evaluate("location.hash = '#over-4'")
+    pg.wait_for_timeout(200)
+    fit = pg.evaluate("""() => {
+      const v = document.getElementById('view').viewer;
+      const m = v.simGroup.children.filter(o => o.isMesh && o.geometry.type === 'ExtrudeGeometry');
+      if (m.length !== 1) return null;
+      const pos = m[0].geometry.attributes.position, hc = [50 + 2 * 50 / Math.hypot(50, 30), 30 + 2 * 30 / Math.hypot(50, 30)];
+      let far = 0;
+      for (let i = 0; i < pos.count; i++) far = Math.max(far, Math.hypot(pos.getX(i) + 50 - hc[0], pos.getZ(i) + 30 - hc[1]));
+      return far;
+    }""")
+    check('over-4：削りピンが、ずれた穴（半径 6）の中に収まる', fit is not None and fit <= 6, str(fit))
+    pg.evaluate("location.hash = '#over-2'")
+    pg.wait_for_timeout(200)
+    clamp = pg.evaluate("[...document.querySelectorAll('.labels .act-l')].map(e => e.textContent)")
+    check('over-2：押さえ板を表示する', '押さえ板' in clamp, str(clamp))
+
+    for key, cls, dev in [('pline-1', 'verdict ok', '0.00'), ('pline-2', 'verdict ng', '0.60'), ('pline-3', 'verdict ng', '0.30'),
+                          ('pline-4', 'verdict ng', '0.60'), ('pline-5', 'verdict ok', '0.00')]:
+        pg.evaluate(f"location.hash = '#{key}'")
+        pg.wait_for_timeout(200)
+        got = pg.evaluate("[document.querySelector('.verdict')?.className, document.querySelector('.verdict .num')?.textContent]")
+        check(f'{key} の判定とずれ', got == [cls, dev], str(got))
+    for key, n, ipi in [('pline-1', 4, True), ('pline-3', 0, False), ('pline-5', 1, False)]:
+        pg.evaluate(f"location.hash = '#{key}'")
+        pg.wait_for_timeout(200)
+        got = pg.evaluate("[document.getElementById('view').viewer.bands?.length ?? 0, !!document.querySelector('#body .ipi')]")
+        check(f'{key}：断面の帯の数と交差平面指示', got == [n, ipi], str(got))
+    pg.evaluate("location.hash = '#pline-1'")
+    pg.wait_for_timeout(900)
+    moved = pg.evaluate("""async () => {
+      const v = document.getElementById('view').viewer;
+      v.start(v.step.state.free);
+      let diff = 0;
+      const t0 = performance.now();
+      while (performance.now() - t0 < 800) {
+        await new Promise(r => requestAnimationFrame(r));
+        const xs = v.bands.map(b => b.obj.position.x - b.base.x);
+        diff = Math.max(diff, Math.max(...xs) - Math.min(...xs));
+      }
+      v.stop();
+      return diff;
+    }""")
+    check('pline-1：断面の帯が別々に動く', moved > 1, str(moved))
+    pg.evaluate("location.hash = '#pline-2'")
+    pg.wait_for_timeout(200)
+    fixed = pg.evaluate("[document.querySelector('#playBtn').disabled, document.getElementById('view').viewer.bands.map(b => b.base.x)]")
+    check('pline-2：データムで帯がそろって固定される', fixed == [True, [0, 0, 0, 0]], str(fixed))
 
     SAMPLE = """async ([zone, pt]) => {
       const v = document.getElementById('view').viewer;
@@ -299,9 +384,9 @@ with sync_playwright() as p:
         pg.goto(URL + '#dof-1')
         pg.wait_for_selector('#view canvas')
         tops = set()
-        for i in range(25):
+        for i in range(34):
             tops.add(round(pg.evaluate("document.querySelector('#nextBtn').getBoundingClientRect().top + scrollY")))
-            if i < 24:
+            if i < 33:
                 pg.click('#nextBtn')
                 pg.wait_for_timeout(60)
         check(f'幅 {w}：「次へ」の位置が全手順で同じ', len(tops) == 1, str(sorted(tops)))

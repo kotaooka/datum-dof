@@ -192,3 +192,63 @@ export function stability(set) {
   const dof = count === 2 ? (Math.abs(p[1] - q[1]) < 1e-9 ? 'u' : Math.abs(p[0] - q[0]) < 1e-9 ? 'w' : null) : null;
   return { kind: 'tip', count, dof, ...t };
 }
+
+export function pinFit({ R, r, e, cB, h }) {
+  const c = Math.max(0, e - cB);
+  const reach = h === undefined ? c + r : Math.sqrt(c * c + 2 * c * h + r * r);
+  return { offset: c, reach, ok: reach <= R + 1e-12 };
+}
+
+const PIN_DIR = (() => { const l = Math.hypot(50, 30); return [50 / l, 30 / l]; })();
+
+MODELS.pinplate = {
+  rect: [-15, 65, -15, 45], thick: 10, holeR: 6, pinR: 5, pinH: 20, land: 1.5, center: [25, 5, 15],
+  holes: [[0, 0], [50, 30]], spread: 3, dir: PIN_DIR,
+  poses: [0, 1, 2, 3].map(() => ({ p: [0, 0, 0], r: [0, 0, 0] })),
+  alt: { stuck: { p: [0, 15, 0], r: [0, 0, 0] }, fit: { p: [-PIN_DIR[0], 0, -PIN_DIR[1]], r: [0, 0, 0] } },
+  sims: { A: { kind: 'plane', dir: 'y' }, B: { kind: 'pin', at: [0, 0] }, C: { kind: 'pin', at: [50, 30] } }
+};
+
+MODELS.clampblock = {
+  ...MODELS.block, gap: 3,
+  poses: [0, 1, 2, 3].map(() => ({ p: [0, 0, 0], r: [0, 0, 0] }))
+};
+
+export const PROFILE = { tol: 0.4, step: 0.6, scale: 20, size: [80, 20, 50], split: 10, sections: [2.5, 7.5, 12.5, 17.5] };
+
+MODELS.stepblock = {
+  size: PROFILE.size, center: [40, 10, 25],
+  poses: [0, 1, 2, 3].map(() => ({ p: [0, 0, 0], r: [0, 0, 0] })),
+  sims: { A: { kind: 'plane', dir: 'y' }, B: { kind: 'plane', dir: 'z' }, C: { kind: 'plane', dir: 'x' } }
+};
+
+export function dxAt(variant, y) {
+  const up = y >= PROFILE.split;
+  return (variant === 'top' ? up : !up) ? PROFILE.step : 0;
+}
+
+export function profileDev(kind, datums, variant) {
+  const H = PROFILE.size[1];
+  const ys = kind === 'edge' ? [H] : kind === 'line' ? PROFILE.sections : Array.from({ length: 81 }, (_, i) => i * H / 80).concat(PROFILE.split - 1e-9);
+  const d = ys.map(y => dxAt(variant, y));
+  let dev;
+  if (datums) dev = Math.max(...d.map(Math.abs));
+  else if (kind !== 'surface') dev = 0;
+  else {
+    const err = b => { const r = d.map((v, i) => v - b * ys[i]); return (Math.max(...r) - Math.min(...r)) / 2; };
+    let lo = -1, hi = 1;
+    for (let i = 0; i < 200; i++) {
+      const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+      if (err(m1) < err(m2)) hi = m2; else lo = m1;
+    }
+    dev = err((lo + hi) / 2);
+  }
+  return { dev, ok: dev <= PROFILE.tol / 2 + 1e-9 };
+}
+
+export const OVER = {
+  swap: { kind: 'rock', deg: SKEW_DEG, pivot3: [0, 0, 0], dir3: [1, 0, 0], sign: -1 },
+  clamp: { kind: 'rock', move: [0, MODELS.clampblock.gap, 0], head: '✕ がたつく', msg: '押さえ板とのすき間の分だけ上下に動きます' },
+  stuck: { kind: 'tip', move: [0, 20, 0], invert: true, head: '✕ 入らない', msg: 'C の丸ピンに当たって、板が下がりません' },
+  fit: { kind: 'tip', move: [0, 30, 0], invert: true, head: '○ 入る', msg: '削りピンは B と C を結ぶ向きに逃げがあります', ok: true }
+};
