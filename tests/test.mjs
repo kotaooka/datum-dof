@@ -1,6 +1,9 @@
 import { constrain, zoneConstrain, candidates } from '../js/dof.js';
 import { SETS, CHAPTERS, ZONES } from '../js/steps.js';
 import { MODELS, poseFor, probeHeight, SKEW_DEG, axisDeviation, actualAt, tipOf, rockOf, stability, bottomY, pinFit, profileDev, PROFILE } from '../js/models.js';
+import { readFileSync } from 'node:fs';
+import { build, JA } from '../tools/make-en.js';
+import { scan } from '../tools/i18n-scan.js';
 
 let pass = 0, fail = 0;
 function eq(name, got, want) {
@@ -146,6 +149,39 @@ const posText = CHAPTERS.find(c => c.id === 'pos').steps[0].body.join('');
 eq('位置度の説明の倍率', posText.includes(`${MODELS.posplate.zone.scale}倍`), true);
 const profText = CHAPTERS.find(c => c.id === 'prof').steps[0].body.join('');
 eq('輪郭度の説明の倍率', profText.includes(`${MODELS.arcblock.zone.scale}倍`), true);
+
+const DICT = JSON.parse(readFileSync(new URL('../i18n/en.json', import.meta.url), 'utf8'));
+const built = build();
+const onDisk = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const visible = html => html.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>|<script(?! type="application\/ld\+json")[\s\S]*?<\/script>/g, '');
+eq('英語版：index.html の文に全部訳がある', built.missing, []);
+eq('英語版：en/index.html が作り直されている', onDisk('en/index.html') === built.html, true);
+eq('英語版：js/i18n-en.js が作り直されている', onDisk('js/i18n-en.js') === built.js, true);
+eq('英語版：en/index.html に日本語が残っていない（言語のリンクを除く）', visible(built.html).replace('>日本語</a>', '></a>').split('\n').filter(l => JA.test(l)), []);
+const lits = scan();
+eq('英語版：JS のテンプレート文字列に日本語を直接書かない', lits.templates.map(x => x.text), []);
+eq('英語版：JS の日本語の文に全部訳がある', [...new Set(lits.strings.filter(x => JA.test(x.text) && !(x.text in DICT)).map(x => x.text))], []);
+const usedKeys = new Set([...built.used, ...lits.strings.map(x => x.text)]);
+eq('英語版：使っていない訳が無い', Object.keys(DICT).filter(k => !usedKeys.has(k)), []);
+const marks = s => (s.match(/\{\d+\}/g) || []).sort().join();
+const tags = s => (s.match(/<[^>]+>/g) || []).sort().join();
+eq('英語版：訳に日本語が混ざらない', Object.values(DICT).filter(v => JA.test(v)), []);
+eq('英語版：{0} などの差し込みが原文と同じ', Object.entries(DICT).filter(([k, v]) => marks(k) !== marks(v)).map(([k]) => k), []);
+eq('英語版：訳の HTML のタグ（公差記入枠の印を含む）が原文と同じ', Object.entries(DICT).filter(([k, v]) => tags(k) !== tags(v.replace(/&ensp;/g, ''))).map(([k]) => k), []);
+const enTitle = built.html.match(/<title>([^<]*)<\/title>/)[1];
+eq('英語版：<title> と og:title が同じ', built.html.includes(`<meta property="og:title" content="${enTitle}">`), true);
+eq('英語版：<title> は60字以内', enTitle.length <= 60, true);
+eq('英語版：言語のリンクとポータルへのリンク', [built.html.includes('<a class="btn small lang" href="../" hreflang="ja" lang="ja">日本語</a>'), built.html.includes('href="https://kotaooka.github.io/qc-workbench/en/"')], [true, true]);
+eq('英語版：canonical・og:url・og:image・og:locale', ['<link rel="canonical" href="https://kotaooka.github.io/datum-dof/en/">', '<meta property="og:url" content="https://kotaooka.github.io/datum-dof/en/">', '<meta property="og:image" content="https://kotaooka.github.io/datum-dof/og-en.png">', '<meta property="og:locale" content="en_US">', '<meta property="og:locale:alternate" content="ja_JP">'].filter(x => !built.html.includes(x)), []);
+const ld = JSON.parse(built.html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+eq('英語版：JSON-LD', [ld['@type'], ld.url, ld.inLanguage, ld.name], ['WebApplication', 'https://kotaooka.github.io/datum-dof/en/', 'en', 'Datum Degrees of Freedom Viewer']);
+globalThis.document = { documentElement: { lang: 'en' } };
+globalThis.I18N_EN = DICT;
+const enT = (await import('../js/i18n.js?en')).t;
+globalThis.document.documentElement.lang = 'ja';
+const jaT = (await import('../js/i18n.js?ja')).t;
+delete globalThis.document; delete globalThis.I18N_EN;
+eq('英語版：t() が訳と差し込みを返す', [enT('次へ：{0} →', enT('円筒の軸')), enT('A'), jaT('次へ：{0} →', '円筒の軸'), enT('{0}番目', 3)], ['Next: Cylinder axis →', 'A', '次へ：円筒の軸 →', 'Step 3']);
 
 console.log(`${pass} 件合格、${fail} 件不合格`);
 process.exit(fail ? 1 : 0);

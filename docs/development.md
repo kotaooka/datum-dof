@@ -5,9 +5,13 @@
 ## ファイル構成
 
 ```
-index.html               画面（スタイルを含む）
+index.html               画面（スタイルを含む）。日本語版の元
+en/index.html            英語版の画面。tools/make-en.js で index.html と i18n/en.json から作る（手で直さない）
+i18n/en.json             訳の辞書（日本語の文 → 英語の文）。HTML の文も JS の文もここに集める
 version.js               版番号（self.VERSION）。sw.js が読み、キャッシュ名に使う。release workflow もここから読む
-js/app.js                画面処理（章と手順、6自由度の表、公差記入枠、表示切替）
+js/app.js                画面処理（章と手順、6自由度の表、公差記入枠、表示切替）。画面に出る文はすべて t() で囲む
+js/i18n.js               t('日本語の文', 値…)。<html lang="en"> のときだけ i18n-en.js の辞書で置き換え、{0} に値を差し込む
+js/i18n-en.js            英語の辞書（window.I18N_EN）。tools/make-en.js で作る（手で直さない）
 js/steps.js              章・手順の説明文と、手順ごとの部品・データムの組（SETS）・公差域（ZONES）
 js/dof.js                各データムが止める自由度の計算（constrain）と、公差域の自由度（zoneConstrain）。Node でも読める
 js/models.js             部品の寸法・姿勢・接触点、データムターゲットの章の倒れる線と角度（tipOf）・がたつく角度（rockOf）・安定の判定（stability）、位置度の実際の軸の位置（actualAt）と判定（axisDeviation）、順番を変える章の高さ（probeHeight）
@@ -16,11 +20,15 @@ js/vendor/three.min.js   three.js から使う部品だけをまとめたもの�
 sw.js                    オフライン用のキャッシュ処理（Service Worker）
 manifest.webmanifest     アプリとして追加するための設定
 icons/                   アプリアイコン（icon.svg から tools/make_icons.py で作る）
-og.png                   SNS 共有用の画像（tools/make_og.py で作る）
-docs/screenshots/        README 用のスクリーンショット（tools/screenshots.py で撮る）
+og.png・og-en.png        SNS 共有用の画像（tools/make_og.py、英語版は --en で作る）
+README.en.md             英語の README（README.md と同じ内容にする）
+docs/screenshots/        README 用のスクリーンショット（tools/screenshots.py で撮る。英語版は en-*.png）
 design/                  最初のデザイン案とアイコン案
-tests/test.mjs           自由度の計算・説明文・寸法の整合のテスト（Node）
+tests/test.mjs           自由度の計算・説明文・寸法の整合と、英語版のテスト（Node）
 tests/e2e.py             ブラウザでの全手順の確認（Playwright）
+tools/make-en.js         英語版の en/index.html と js/i18n-en.js を作る。訳の無い文があると終了コード 1
+tools/i18n-scan.js       JS の文字列から日本語を含むものを集める（テストが使う）
+tools/check-en.js        日本語版と英語版を Playwright で開き、全手順の表示の一致と、英語版に日本語が残らないことを確かめる
 scripts/check-leaks.py   秘密情報・個人情報の漏れの検査
 ```
 
@@ -53,7 +61,8 @@ scripts/check-leaks.py   秘密情報・個人情報の漏れの検査
 1. `js/steps.js` の `CHAPTERS` に手順を足す（`model`・`set`・`k`、公差域の章は `zone`）
 2. 新しい部品なら `js/models.js` に寸法・姿勢（`poses[k]`）・実用データム形体（`sims`）を足し、`js/scene.js` の `partGeometry` に形を足す
 3. `tests/test.mjs` と `tests/e2e.py` の期待値を、規格・教科書の説明から足す（自分で計算した値を期待値にしない）
-4. `version.js` を上げる
+4. 説明文・章の名前など画面の文を足したら、`i18n/en.json` に英語の訳を足し、`node tools/make-en.js` を実行する（下の「英語版」）
+5. `version.js` を上げる
 
 ## テスト
 
@@ -64,6 +73,17 @@ python tests/e2e.py     # Python 3.11 以上、pip install playwright と python
 
 - `tests/test.mjs`：各章の止まる自由度（3-2-1、4-1-1、順番の入れ替え、公差域、データムターゲット点）、データムターゲットの章の倒れる・がたつく角度、順番を変える章の高さ（H cos 4° + D sin 4°）、位置度の例の合否と実際の軸の両端の位置、説明文の倍率・数と図の値の一致
 - `tests/e2e.py`：全手順の6自由度の表、前へ／次へ、高さの表示、データムターゲットの章の倒れる・がたつく動き、位置度の判定と図（穴の位置・両端の点・ずれの表示）、図の動きで止まった向きに動かないこと、図が自分で動き続けることと「止める／動かす」、スマホ幅、表示切替、オフライン、WebGL が無いときの表示。ヘッドレスの Chromium では SwiftShader で WebGL を描く
+
+## 英語版
+
+- 英語版は `en/`（`https://kotaooka.github.io/datum-dof/en/`）。日本語版の `index.html` と `js/` が元で、英語版の `en/index.html` は生成する。訳は `i18n/en.json` の1つの辞書に集める（キーは画面に出る日本語の文そのもの。`{0}` などの差し込みと HTML のタグは訳でも同じにする）
+- `js/steps.js` の章の名前・題・説明文は日本語のまま書き、`js/app.js` が表示するときに `t()` で訳す。`js/scene.js` の図のラベルも `t()` で囲む
+- 見た目と言葉づかいの規則は kotaooka/qc-workbench の `DESIGN.md` 6 章（用語は 6.6、規格の書き方は 6.8 の datum-dof の行：`JIS B 0022`・`JIS B 0021` は ISO を並べない）
+- 手順：
+  1. 日本語版の文を変えたら、`i18n/en.json` に訳を足して `node tools/make-en.js`
+  2. `node tests/test.mjs`（英語版のテストを含む）と `node tools/check-en.js`（Playwright。`NODE_PATH` に playwright のある node_modules を指定）
+  3. 見た目か文を変えたら、`python tools/screenshots.py FONT_DIR`（日本語版と英語版の両方を撮る）と `python tools/make_og.py --en`
+  4. `README.md` を変えたら `README.en.md` も同じ内容にする
 
 ## ツールの使い方
 
@@ -91,7 +111,8 @@ python tools/screenshots.py FONT_DIR
 - SNS 共有用の画像 og.png（1200×630）を作る。Pillow と BIZ UDPゴシックの TTF（Windows に入っていれば指定不要）
 
 ```
-python tools/make_og.py [TTF のフォルダ]
+python tools/make_og.py [TTF のフォルダ]        # og.png
+python tools/make_og.py --en [TTF のフォルダ]   # og-en.png
 ```
 
 ### `tools/make_icons.py`

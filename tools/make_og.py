@@ -2,10 +2,13 @@ import math, pathlib, sys
 from PIL import Image, ImageDraw, ImageFont
 
 # ---- ツールごとに変えるところ ----
-OUT = "og.png"
-NAME = ["データム自由度", "ビューア"]
-SUBTITLE = ["データムが止める6自由度と", "公差域の決まり方を3Dで学ぶ"]
-CHIPS = [["三平面データム系", "3-2-1"], ["位置度 / 面の輪郭度", "JIS B 0022"]]
+# --en を付けると英語版の og-en.png を作る
+EN = "--en" in sys.argv
+ARGS = [a for a in sys.argv[1:] if a != "--en"]
+OUT = "og-en.png" if EN else "og.png"
+NAME = ["Datum Degrees", "of Freedom", "Viewer"] if EN else ["データム自由度", "ビューア"]
+SUBTITLE = ["How datums constrain the 6 DOF", "and set tolerance zones, in 3D"] if EN else ["データムが止める6自由度と", "公差域の決まり方を3Dで学ぶ"]
+CHIPS = [["Three-plane datum system", "3-2-1"], ["Position / Profile", "JIS B 0022"]] if EN else [["三平面データム系", "3-2-1"], ["位置度 / 面の輪郭度", "JIS B 0022"]]
 FIG_W = 400
 
 
@@ -42,7 +45,7 @@ def figure(d, font):
 
 # ---- ここから下は QC Workbench の og 画像で共通（qc-workbench-new-tool の references/images.md） ----
 REPO = pathlib.Path(__file__).resolve().parent.parent
-FONT_DIRS = [pathlib.Path(sys.argv[1])] if len(sys.argv) > 1 else [pathlib.Path("C:/Windows/Fonts"), pathlib.Path.home() / ".fonts"]
+FONT_DIRS = [pathlib.Path(ARGS[0])] if ARGS else [pathlib.Path("C:/Windows/Fonts"), pathlib.Path.home() / ".fonts"]
 FONT_FILES = {"Regular": ["BIZUDPGothic-Regular.ttf", "BIZ-UDGothicR.ttc"], "Bold": ["BIZUDPGothic-Bold.ttf", "BIZ-UDGothicB.ttc"]}
 TOP, BOTTOM = (29, 92, 150), (26, 83, 136)
 SOFT = (222, 232, 244)

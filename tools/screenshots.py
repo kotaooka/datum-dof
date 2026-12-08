@@ -43,11 +43,11 @@ def route_fonts(page):
 # ---- ここまで共通 ----
 
 
-def open_page(b, w, h, scale, theme, hash_):
+def open_page(b, w, h, scale, theme, hash_, lang=''):
     ctx = b.new_context(service_workers='block', viewport={'width': w, 'height': h}, device_scale_factor=scale, color_scheme=theme, reduced_motion='reduce')
     pg = ctx.new_page()
     route_fonts(pg)
-    pg.goto(URL + hash_)
+    pg.goto(URL.replace('index.html', lang + 'index.html') + hash_)
     pg.wait_for_load_state('networkidle')
     pg.wait_for_selector('#view canvas')
     ok = pg.evaluate("""async () => { await document.fonts.ready;
@@ -59,19 +59,21 @@ def open_page(b, w, h, scale, theme, hash_):
     return ctx, pg
 
 
+# 日本語版は docs/screenshots/abc.png など、英語版（en/）は en-abc.png など
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, hash_ in [('abc.png', '#abc-2'), ('order.png', '#order-3'), ('position.png', '#pos-4'), ('profile.png', '#prof-2'), ('overconstraint.png', '#over-3'), ('line-profile.png', '#pline-2')]:
-        ctx, pg = open_page(b, 1200, 820, 1, 'light', hash_)
-        pg.screenshot(path=str(OUT / name), clip={'x': 0, 'y': 0, 'width': 1200, 'height': 790})
+    for lang, pre in [('', ''), ('en/', 'en-')]:
+        for name, hash_ in [('abc.png', '#abc-2'), ('order.png', '#order-3'), ('position.png', '#pos-4'), ('profile.png', '#prof-2'), ('overconstraint.png', '#over-3'), ('line-profile.png', '#pline-2')]:
+            ctx, pg = open_page(b, 1200, 820, 1, 'light', hash_, lang)
+            pg.screenshot(path=str(OUT / (pre + name)), clip={'x': 0, 'y': 0, 'width': 1200, 'height': 790})
+            ctx.close()
+        ctx, pg = open_page(b, 1200, 820, 1, 'light', '#tgt-4', lang)
+        pg.click('#playBtn')
+        pg.wait_for_timeout(1600)
+        pg.screenshot(path=str(OUT / (pre + 'target.png')), clip={'x': 0, 'y': 0, 'width': 1200, 'height': 790})
         ctx.close()
-    ctx, pg = open_page(b, 1200, 820, 1, 'light', '#tgt-4')
-    pg.click('#playBtn')
-    pg.wait_for_timeout(1600)
-    pg.screenshot(path=str(OUT / 'target.png'), clip={'x': 0, 'y': 0, 'width': 1200, 'height': 790})
-    ctx.close()
-    ctx, pg = open_page(b, 390, 844, 2, 'dark', '#plate-2')
-    pg.screenshot(path=str(OUT / 'mobile.png'))
-    ctx.close()
+        ctx, pg = open_page(b, 390, 844, 2, 'dark', '#plate-2', lang)
+        pg.screenshot(path=str(OUT / (pre + 'mobile.png')))
+        ctx.close()
     b.close()

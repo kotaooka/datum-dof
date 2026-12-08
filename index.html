@@ -6,6 +6,9 @@
 <title>データムと6自由度の3D学習ツール｜3-2-1・位置度・輪郭度</title>
 <meta name="description" content="データムが部品の6自由度をどう止めるか、三平面データム系・円筒の軸・穴、データムの順番、位置度と面の輪郭度の公差域を、3Dの図で手順を追って学ぶ">
 <link rel="canonical" href="https://kotaooka.github.io/datum-dof/">
+<link rel="alternate" hreflang="ja" href="https://kotaooka.github.io/datum-dof/">
+<link rel="alternate" hreflang="en" href="https://kotaooka.github.io/datum-dof/en/">
+<link rel="alternate" hreflang="x-default" href="https://kotaooka.github.io/datum-dof/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="QC Workbench">
 <meta property="og:title" content="データムと6自由度の3D学習ツール｜3-2-1・位置度・輪郭度">
@@ -16,6 +19,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="データム自由度ビューア：6自由度、三平面データム系、位置度・面の輪郭度の公差域">
 <meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1d5c96" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#11161b" media="(prefers-color-scheme: dark)">
@@ -26,6 +30,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "データム自由度ビューア", "description": "データムが部品の6自由度をどう止めるか、三平面データム系・円筒の軸・穴、データムの順番、位置度と面の輪郭度の公差域を、3Dの図で手順を追って学ぶ", "url": "https://kotaooka.github.io/datum-dof/", "inLanguage": "ja", "applicationCategory": "BusinessApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "JPY"}}
+</script>
 <script>
   try { const t = localStorage.getItem("qc-workbench-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { }
 </script>
@@ -70,12 +77,13 @@ header.top { background: var(--bg); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
 .brand h1 { font-size: 1.15rem; margin: 0; letter-spacing: .02em; line-height: 30px; height: 30px; }
 .brand .home, .brand .crumb, .brand .std { line-height: 20px; height: 20px; }
-.brand .theme { height: 30px; line-height: 20px; }
+.brand .acts { margin-left: auto; display: flex; gap: 8px; }
+.brand .acts .btn { height: 30px; line-height: 20px; }
+.brand .lang { display: inline-block; text-decoration: none; }
 .brand .std { font-size: .78rem; color: var(--muted); }
 .brand .home { font-size: .78rem; color: var(--muted); text-decoration: none; margin-right: -6px; }
 .brand .home:hover { color: var(--accent); text-decoration: underline; }
 .brand .crumb { font-size: .78rem; color: var(--muted); margin-right: -6px; }
-.brand .theme { margin-left: auto; }
 nav.tabs { display: flex; gap: 4px; margin-top: 10px; min-height: 43px; overflow-x: auto; scrollbar-width: none; }
 nav.tabs::-webkit-scrollbar { display: none; }
 nav.tabs button { flex: 0 0 auto; line-height: 22px; border: 0; background: none; color: var(--ink2); font: inherit; font-size: .92rem; padding: 8px 12px 10px; cursor: pointer; border-bottom: 3px solid transparent; }
@@ -127,7 +135,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 #body.more { mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent); }
 .layout:not(.ready) .lesson, .layout:not(.ready) .dof, .layout:not(.ready) .count { visibility: hidden; }
 .progress { display: flex; align-items: center; gap: 2px; font-size: .78rem; color: var(--ink2); min-height: 24px; }
-.progress > span:first-child { margin-right: 4px; }
+.progress > span:first-child { margin-right: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.progress .dot, .progress > .num { flex: none; }
 .progress > .num { margin-left: 4px; }
 .progress .dot { width: 24px; height: 24px; border: 0; padding: 0; background: none; cursor: pointer; display: grid; place-items: center; }
 .progress .dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
@@ -188,6 +197,11 @@ footer a { color: inherit; }
   .view-note { display: none; }
   .count { flex-direction: column; gap: 2px; }
 }
+@media (max-width: 360px) {
+  /* 英語版の Fixed は狭い幅では入らないので、止めたデータムの枠だけで示す */
+  html[lang="en"] .dof .fixed .st { display: none; }
+  .dof .na .st { white-space: nowrap; }
+}
 @media print { header.top, footer, .view-tools { display: none !important; } }
 </style>
 </head>
@@ -197,7 +211,7 @@ footer a { color: inherit; }
     <div class="brand">
       <a class="home" href="https://kotaooka.github.io/qc-workbench/" title="QC Workbench（ツール一覧）へ戻る">QC Workbench</a><span class="crumb" aria-hidden="true">›</span><h1>データム自由度ビューア</h1>
       <span class="std">JIS B 0022 / JIS B 0021 / ASME Y14.5</span>
-      <button class="btn small theme" id="themeBtn" type="button" aria-label="表示テーマを切り替え">表示：自動</button>
+      <span class="acts"><a class="btn small lang" href="en/" hreflang="en" lang="en">English</a><button class="btn small theme" id="themeBtn" type="button" aria-label="表示テーマを切り替え">表示：自動</button></span>
     </div>
     <nav class="tabs" role="tablist" id="chapters"></nav>
   </div>
