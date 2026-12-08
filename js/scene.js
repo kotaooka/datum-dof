@@ -16,8 +16,23 @@ function label(text, cls) {
   return new THREE.CSS2DObject(el);
 }
 
-function partGeometry(name, actual) {
+function boxGeometry(v) {
+  const quads = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [3, 7, 6, 2], [0, 4, 7, 3], [1, 2, 6, 5]];
+  const pos = [];
+  quads.forEach(([a, b, c, d]) => [a, b, c, a, c, d].forEach(i => pos.push(...v[i])));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+function partGeometry(name, variant) {
   const m = MODELS[name];
+  const actual = name === 'posplate' ? variant : null;
+  if (name === 'tblock') {
+    const [W, H, D] = m.size, up = variant === 'warp' ? m.warp : 0;
+    return boxGeometry([[0, 0, 0], [W, 0, 0], [W, 0, D], [0, up, D], [0, H, 0], [W, H, 0], [W, H, D], [0, H, D]]);
+  }
   if (name === 'block') {
     const g = new THREE.BoxGeometry(...m.size);
     g.translate(...m.center);
@@ -25,14 +40,7 @@ function partGeometry(name, actual) {
   }
   if (name === 'skew') {
     const [W, H, D] = m.size, t = m.skewTop;
-    const v = [[0, 0, 0], [W, 0, 0], [W, 0, D], [0, 0, D], [0, H, t], [W, H, t], [W, H, D], [0, H, D]];
-    const quads = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [3, 7, 6, 2], [0, 4, 7, 3], [1, 2, 6, 5]];
-    const pos = [];
-    quads.forEach(([a, b, c, d]) => [a, b, c, a, c, d].forEach(i => pos.push(...v[i])));
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.computeVertexNormals();
-    return g;
+    return boxGeometry([[0, 0, 0], [W, 0, 0], [W, 0, D], [0, 0, D], [0, H, t], [W, H, t], [W, H, D], [0, H, D]]);
   }
   if (name === 'shaft') {
     const a = Math.asin(m.flat / m.radius);
@@ -170,10 +178,11 @@ export class Viewer {
   }
 
   resetView() {
-    const t = { block: [30, 18, 22], skew: [30, 18, 22], shaft: [45, 0, 0], plate: [25, 5, 15], posplate: [34, 6, 26], arcblock: [40, 22, 20] }[this.modelName] || [30, 18, 22];
+    const t = { tblock: [30, 22, 22], block: [30, 18, 22], skew: [30, 18, 22], shaft: [45, 0, 0], plate: [25, 5, 15], posplate: [34, 6, 26], arcblock: [40, 22, 20] }[this.modelName] || [30, 18, 22];
     const target = new THREE.Vector3(...t);
-    const k = Math.max(1, 1.45 / (this.camera.aspect || 1.6)) * ({ posplate: 0.45, arcblock: 0.8 }[this.modelName] || 1);
-    this.camera.position.set(target.x + 165 * k, target.y + 120 * k, target.z + 215 * k);
+    const k = Math.max(1, 1.45 / (this.camera.aspect || 1.6)) * ({ posplate: 0.45, arcblock: 0.8, tblock: 0.8 }[this.modelName] || 1);
+    const [dx, dy, dz] = this.modelName === 'tblock' ? [245, 70, 120] : [165, 120, 215];
+    this.camera.position.set(target.x + dx * k, target.y + dy * k, target.z + dz * k);
     this.controls.target.copy(target);
     this.controls.update();
   }
@@ -190,13 +199,13 @@ export class Viewer {
     if (this.step) this.show(this.step, true);
   }
 
-  buildPart(name, actual) {
+  buildPart(name, variant) {
     this.clearObj(this.inner);
-    const g = partGeometry(name, actual);
+    const g = partGeometry(name, variant);
     this.inner.add(new THREE.Mesh(g, this.mats.part));
     this.inner.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), this.mats.edge));
     this.modelName = name;
-    this.partKey = name + ':' + (actual || '');
+    this.partKey = name + ':' + (variant || '');
   }
 
   datumMat(letter, opacity) {
@@ -217,6 +226,10 @@ export class Viewer {
       x: { size: [130, 85], pos: [0, 42, 35], rot: [0, 90, 0], tag: [0, 80, 95] }
     }[dir];
     if (model === 'shaft') Object.assign(box, { size: [90, 90], pos: [0, 0, 0], tag: [0, 40, 40] });
+    if (model === 'tblock' && dir !== 'y') Object.assign(box, {
+      z: { size: [150, 70], pos: [35, 32, -6], tag: [-35, 62, -6] },
+      x: { size: [130, 70], pos: [-6, 32, 35], tag: [-6, 62, 95] }
+    }[dir]);
     if (model === 'posplate') Object.assign(box, {
       y: { size: [120, 100], pos: [40, 0, 32], tag: [-20, 0, 82] },
       z: { size: [120, 36], pos: [40, 18, 0], tag: [-20, 34, 0] },
@@ -232,8 +245,9 @@ export class Viewer {
     this.addTag(letter, box.tag);
   }
 
-  sim(letter, spec, model) {
+  sim(letter, spec, model, feature) {
     if (spec.kind === 'plane') return this.planeSim(letter, spec.dir, model);
+    if (spec.kind === 'targets') return this.targetSim(letter, spec.dir, model, feature);
     if (spec.kind === 'tube') {
       const m = MODELS.shaft;
       const g = new THREE.CylinderGeometry(m.radius + 0.4, m.radius + 0.4, 110, 64, 1, true);
@@ -274,6 +288,61 @@ export class Viewer {
       this.simGroup.add(mesh);
       this.addTag(letter, [spec.at[0], 32, spec.at[1]]);
     }
+  }
+
+  targetSim(letter, dir, model, f) {
+    this.planeSim(letter, dir, model);
+    const m = MODELS.tblock, lift = new THREE.Vector3(...m.poses[0].p);
+    const n = AXIS_VEC[dir];
+    const inPlane = ['x', 'y', 'z'].filter(a => a !== dir).map(a => AXIS_VEC[a]);
+    const mid = new THREE.Vector3(...m.center);
+    const col = this.colors[letter];
+    const pinMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 });
+    const lineMat = new THREE.LineBasicMaterial({ color: col, transparent: true, depthTest: false });
+    const r = 1.8;
+    f.pts.forEach((pt, i) => {
+      const face = new THREE.Vector3(...pt).add(lift);
+      const base = face.clone().addScaledVector(n, -m.pin);
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(r, r, m.pin - r, 20), pinMat);
+      pin.position.copy(base).addScaledVector(n, (m.pin - r) / 2);
+      pin.quaternion.setFromUnitVectors(AXIS_VEC.y, n);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 10), pinMat);
+      tip.position.copy(face).addScaledVector(n, -r);
+      const [a, b] = inPlane;
+      const d1 = a.clone().add(b).multiplyScalar(2.6), d2 = a.clone().sub(b).multiplyScalar(2.6);
+      const x = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([
+        face.clone().add(d1), face.clone().sub(d1), face.clone().add(d2), face.clone().sub(d2)]), lineMat);
+      x.renderOrder = 25;
+      const out = new THREE.Vector3(...pt).sub(mid);
+      out.addScaledVector(n, -out.dot(n));
+      if (out.lengthSq() < 1e-6) out.copy(inPlane.includes(AXIS_VEC.y) ? AXIS_VEC.y : inPlane[0]);
+      const at = face.clone().addScaledVector(out.normalize(), 22);
+      const lead = new THREE.Line(new THREE.BufferGeometry().setFromPoints([face, at]), lineMat);
+      lead.renderOrder = 25;
+      const el = document.createElement('div');
+      el.className = 'tgt';
+      el.style.borderColor = col;
+      el.innerHTML = `<span></span><span>${letter}${i + 1}</span>`;
+      const bub = new THREE.CSS2DObject(el);
+      bub.position.copy(at);
+      this.simGroup.add(pin, tip, x, lead, bub);
+    });
+    if (dir !== 'y') return;
+    const c = f.pts.reduce((s, p) => s.add(new THREE.Vector3(p[0], 0, p[2])), new THREE.Vector3()).divideScalar(f.pts.length);
+    const ring = f.pts.map(p => new THREE.Vector3(p[0], 0.3, p[2])).sort((p, q) => Math.atan2(p.z - c.z, p.x - c.x) - Math.atan2(q.z - c.z, q.x - c.x));
+    const outline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(ring), new THREE.LineDashedMaterial({ color: col, dashSize: 3, gapSize: 2, transparent: true, depthTest: false }));
+    outline.computeLineDistances();
+    outline.renderOrder = 24;
+    const g = new THREE.Vector3(m.center[0], 0.3, m.center[2]);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 10), new THREE.MeshBasicMaterial({ color: this.colors.ink, transparent: true, depthTest: false }));
+    dot.position.copy(g);
+    dot.renderOrder = 26;
+    const drop = new THREE.Line(new THREE.BufferGeometry().setFromPoints([mid.clone().add(lift), g]), new THREE.LineDashedMaterial({ color: this.colors.ink, dashSize: 2, gapSize: 2, transparent: true, depthTest: false }));
+    drop.computeLineDistances();
+    drop.renderOrder = 24;
+    const gl = label('重心', 'act-l');
+    gl.position.copy(g).add(new THREE.Vector3(10, 0, 4));
+    this.simGroup.add(outline, dot, drop, gl);
   }
 
   dim(a, b, text, at, on) {
@@ -385,7 +454,7 @@ export class Viewer {
   buildSims(step, applied) {
     this.clearObj(this.simGroup);
     const m = MODELS[step.model];
-    applied.forEach(f => this.sim(f.label, m.sims[f.label], step.model));
+    applied.forEach(f => this.sim(f.label, m.sims[f.label], step.model, f));
     const cset = m.contactsBy ? m.contactsBy[step.pose] : m.contacts;
     if (cset) applied.forEach(f => cset[f.label] && this.contacts(cset[f.label], f.label));
     this.probe = null;
@@ -460,16 +529,16 @@ export class Viewer {
 
   show(step, instant) {
     const { applied, free } = step.state;
-    const actual = step.zone === 'pos' && step.verdict ? step.actual : null;
-    if (this.modelName !== step.model) { this.buildPart(step.model, actual); this.resetView(); instant = true; }
-    else if (this.partKey !== step.model + ':' + (actual || '')) this.buildPart(step.model, actual);
+    const variant = step.zone === 'pos' && step.verdict ? step.actual : step.warp ? 'warp' : null;
     this.step = step;
+    if (this.modelName !== step.model) { this.buildPart(step.model, variant); this.resetView(); instant = true; }
+    else if (this.partKey !== step.model + ':' + (variant || '')) this.buildPart(step.model, variant);
     this.stop();
     this.buildSims(step, applied);
     this.buildZone(step, applied.map(f => f.label));
-    const ghost = !!step.zone;
+    const ghost = !!step.zone || step.model === 'tblock';
     this.mats.part.transparent = ghost;
-    this.mats.part.opacity = ghost ? (step.zone === 'pos' ? 0.35 : 0.6) : 1;
+    this.mats.part.opacity = ghost ? ({ pos: 0.35, prof: 0.6 }[step.zone] || 0.72) : 1;
     this.mats.part.depthWrite = !ghost;
     this.mats.part.needsUpdate = true;
     this.buildDof(free);
@@ -488,9 +557,33 @@ export class Viewer {
     }
   }
 
-  start(free) {
+  start(free, motion) {
+    if (motion) {
+      const [a, b] = motion.axis.map(([x, z]) => new THREE.Vector3(x, 0, z));
+      const u = b.clone().sub(a).normalize();
+      const down = new THREE.Vector3().crossVectors(u, new THREE.Vector3(motion.n[0], 0, motion.n[1])).y > 0 ? -1 : 1;
+      this.play = { t0: performance.now(), motion, a, u, sign: down };
+      return;
+    }
     if (!free.length) return;
     this.play = { t0: performance.now(), free };
+  }
+
+  motionAt(el) {
+    const { motion } = this.play;
+    const ease = k => k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    if (motion.kind === 'tip') {
+      if (el < 1000) return (el / 1000) ** 2;
+      if (el < 2400) return 1;
+      if (el < 3000) return 1 - ease((el - 2400) / 600);
+      return null;
+    }
+    if (el >= 3600) return null;
+    const p = el % 1200;
+    if (p < 200) return ease(p / 200);
+    if (p < 600) return 1;
+    if (p < 800) return 1 - ease((p - 600) / 200);
+    return 0;
   }
 
   stop() {
@@ -522,7 +615,19 @@ export class Viewer {
       this.probe.tag.position.copy(base.clone().lerp(w, 0.5)).add(new THREE.Vector3(6, 0, 0));
       this.probe.tag.element.textContent = w.y.toFixed(1) + ' mm';
     }
-    if (this.play) {
+    if (this.play && this.play.motion) {
+      const f = this.motionAt(Math.max(0, now - this.play.t0));
+      if (f === null) this.stop();
+      else {
+        const { a, u, sign, motion } = this.play;
+        const q = new THREE.Quaternion().setFromAxisAngle(u, sign * f * motion.deg * DEG);
+        const c = new THREE.Vector3(...this.pivot);
+        this.wiggle.quaternion.copy(q);
+        this.wiggle.position.copy(c.sub(a).applyQuaternion(q).add(a));
+        const d = motion.dof || motion.kind;
+        if (this.playing !== d) { this.playing = d; this.onPlay(d); }
+      }
+    } else if (this.play) {
       const per = 1600;
       const el = Math.max(0, now - this.play.t0);
       const idx = Math.floor(el / per);
