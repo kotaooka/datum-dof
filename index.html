@@ -159,13 +159,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pt { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--surface); box-sizing: content-box; }
 .pt.ok { background: var(--ok); }
 .pt.ng { background: var(--ng); }
-.dev-l { font-family: var(--f-num); font-weight: 500; font-size: 12px; background: var(--surface); border: 1px solid currentColor; padding: 0 4px; border-radius: 3px; white-space: nowrap; }
-.dev-l.ok { color: var(--ok); }
-.dev-l.ng { color: var(--ng); }
+.dev-l, .mark-l { font-family: var(--f-num); font-weight: 500; font-size: 12px; background: var(--surface); border: 1px solid currentColor; padding: 0 4px; border-radius: 3px; white-space: nowrap; }
+.dev-l.ok, .mark-l.ok { color: var(--ok); }
+.dev-l.ng, .mark-l.ng { color: var(--ng); }
 .zone-l, .act-l { font-size: 12px; color: var(--ink2); background: color-mix(in srgb, var(--surface) 80%, transparent); padding: 0 4px; border-radius: 3px; white-space: nowrap; }
 .ipi { display: inline-flex; vertical-align: middle; margin-left: 3px; border: 1.5px solid var(--ink); border-left-width: 3px; border-right-width: 3px; line-height: 1.5; font-family: var(--f-num); font-weight: 500; font-size: .88rem; }
 .ipi > span { padding: 0 5px; }
 .ipi > span + span { border-left: 1.5px solid var(--ink); }
+#body p.note { color: var(--ink2); font-size: .88rem; }
 .lesson .order .dup { margin-top: 4px; color: var(--ng); font-size: .82rem; }
 .fcf { display: inline-flex; vertical-align: middle; border: 1.5px solid var(--ink); margin: 0 2px; line-height: 1.5; }
 .fcf > span { padding: 0 6px; border-left: 1.5px solid var(--ink); display: inline-flex; align-items: center; font-family: var(--f-num); font-weight: 500; font-size: .88rem; }

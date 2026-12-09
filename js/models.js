@@ -205,7 +205,7 @@ MODELS.pinplate = {
   rect: [-15, 65, -15, 45], thick: 10, holeR: 6, pinR: 5, pinH: 20, land: 1.5, center: [25, 5, 15],
   holes: [[0, 0], [50, 30]], spread: 3, dir: PIN_DIR,
   poses: [0, 1, 2, 3].map(() => ({ p: [0, 0, 0], r: [0, 0, 0] })),
-  alt: { stuck: { p: [0, 15, 0], r: [0, 0, 0] }, fit: { p: [-PIN_DIR[0], 0, -PIN_DIR[1]], r: [0, 0, 0] } },
+  alt: { stuck: { p: [-PIN_DIR[0], 15, -PIN_DIR[1]], r: [0, 0, 0] }, fit: { p: [-PIN_DIR[0], 0, -PIN_DIR[1]], r: [0, 0, 0] } },
   sims: { A: { kind: 'plane', dir: 'y' }, B: { kind: 'pin', at: [0, 0] }, C: { kind: 'pin', at: [50, 30] } }
 };
 
@@ -249,6 +249,6 @@ export function profileDev(kind, datums, variant) {
 export const OVER = {
   swap: { kind: 'rock', deg: SKEW_DEG, pivot3: [0, 0, 0], dir3: [1, 0, 0], sign: -1 },
   clamp: { kind: 'rock', move: [0, MODELS.clampblock.gap, 0], head: '✕ がたつく', msg: '押さえ板とのすき間の分だけ上下に動きます' },
-  stuck: { kind: 'tip', move: [0, 20, 0], invert: true, head: '✕ 入らない', msg: 'C の丸ピンに当たって、板が下がりません' },
-  fit: { kind: 'tip', move: [0, 30, 0], invert: true, head: '○ 入る', msg: '削りピンは B と C を結ぶ向きに逃げがあります', ok: true }
+  stuck: { kind: 'tip', move: [0, 20, 0], invert: true, head: '✕ 入らない', msg: 'C の丸ピンに当たって、板が下がりません', mark: 'ずれ 0.4 mm ＞ すき間 0.2 mm' },
+  fit: { kind: 'tip', move: [0, 30, 0], invert: true, head: '○ 入る', msg: '削りピンは B と C を結ぶ向きに逃げがあります', ok: true, mark: 'ずれ 0.4 mm：削った向きなので当たらない' }
 };
