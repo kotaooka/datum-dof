@@ -163,6 +163,12 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dev-l, .mark-l { font-family: var(--f-num); font-weight: 500; font-size: 12px; background: var(--surface); border: 1px solid currentColor; padding: 0 4px; border-radius: 3px; white-space: nowrap; }
 .dev-l.ok, .mark-l.ok { color: var(--ok); }
 .dev-l.ng, .mark-l.ng { color: var(--ng); }
+.callout > div { display: flex; align-items: center; gap: 4px; background: color-mix(in srgb, var(--surface) 88%, transparent); padding: 2px; border-radius: 3px; white-space: nowrap; }
+.callout > .r { transform: translateX(calc(50% + 3px)); }
+.callout > .l { transform: translateX(calc(-50% - 3px)); }
+.callout .fcf, .callout .ipi { background: var(--surface); }
+.callout .what { font-size: 11px; color: var(--ink2); }
+.around { width: 7px; height: 7px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--surface); }
 .zone-l, .act-l { font-size: 12px; color: var(--ink2); background: color-mix(in srgb, var(--surface) 80%, transparent); padding: 0 4px; border-radius: 3px; white-space: nowrap; }
 .ipi { display: inline-flex; vertical-align: middle; margin-left: 3px; border: 1.5px solid var(--ink); border-left-width: 3px; border-right-width: 3px; line-height: 1.5; font-family: var(--f-num); font-weight: 500; font-size: .88rem; }
 .ipi > span { padding: 0 5px; }

@@ -259,6 +259,18 @@ with sync_playwright() as p:
         pg.wait_for_timeout(150)
         notes.append(pg.evaluate("[...document.querySelectorAll('#body p')].map(p => p.classList.contains('note'))"))
     check('線の輪郭度の章：規格の補足は最後の段落だけ', all(n.count(True) <= 1 and (True not in n or n[-1]) for n in notes) and sum(n.count(True) for n in notes) == 4, str(notes))
+    for key, sym, ipi, around, what in [('pos-1', 'φ0.2ABC', False, False, ''), ('prof-1', '0.4', False, False, ''), ('pline-1', '0.4', True, False, '側面'),
+                                         ('pline-3', '0.4', False, True, '側面'), ('pline-5', '0.4ABC', False, False, '稜線')]:
+        pg.evaluate(f"location.hash = '#{key}'")
+        pg.wait_for_timeout(200)
+        got = pg.evaluate("""() => {
+          const c = [...document.querySelectorAll('.labels .callout')];
+          return [c.length, c[0]?.querySelector('.fcf')?.textContent ?? '', !!c[0]?.querySelector('.ipi'), document.querySelectorAll('.labels .around').length, c[0]?.querySelector('.what')?.textContent ?? ''];
+        }""")
+        check(f'{key}：図に公差記入枠と指示線がある', got[0] == 1 and got[1].endswith(sym) and got[2] == ipi and got[3] == (1 if around else 0) and got[4] == what, str(got))
+    pg.evaluate("location.hash = '#abc-2'")
+    pg.wait_for_timeout(200)
+    check('公差域の無い手順には公差記入枠を出さない', pg.evaluate("document.querySelectorAll('.labels .callout').length") == 0)
     pg.evaluate("location.hash = '#over-2'")
     pg.wait_for_timeout(200)
     clamp = pg.evaluate("[...document.querySelectorAll('.labels .act-l')].map(e => e.textContent)")

@@ -221,7 +221,7 @@ export class Viewer {
   resetView() {
     const t = { tblock: [30, 22, 22], block: [30, 18, 22], clampblock: [30, 22, 22], pinplate: [25, 8, 15], stepblock: [40, 10, 25], skew: [30, 18, 22], shaft: [45, 0, 0], plate: [25, 5, 15], posplate: [34, 6, 26], arcblock: [40, 22, 20] }[this.modelName] || [30, 18, 22];
     const target = new THREE.Vector3(...t);
-    const k = Math.max(1, 1.45 / (this.camera.aspect || 1.6)) * ({ posplate: 0.45, arcblock: 0.8, tblock: 0.8, pinplate: 0.78, stepblock: 0.5 }[this.modelName] || 1);
+    const k = Math.max(1, 1.45 / (this.camera.aspect || 1.6)) * ({ posplate: 0.45, arcblock: 0.8, tblock: 0.8, pinplate: 0.78, stepblock: 0.62 }[this.modelName] || 1);
     const [dx, dy, dz] = { tblock: [245, 70, 120], stepblock: [25, 32, 260], pinplate: [25, 240, 95] }[this.modelName] || [165, 120, 215];
     this.camera.position.set(target.x + dx * k, target.y + dy * k, target.z + dz * k);
     this.controls.target.copy(target);
@@ -493,6 +493,51 @@ export class Viewer {
     this.zoneOuter.position.set(...this.zonePivot);
   }
 
+  calloutSpec(step) {
+    const m = MODELS[step.model];
+    if (step.zone === 'pos') {
+      const { x, z, r } = m.hole, H = m.size[1], c = Math.SQRT1_2;
+      return { at: [x + r * c, H, z + r * c], bend: [x + r * c + 26, H + 26, z + r * c + 30], side: 1 };
+    }
+    if (step.zone === 'prof') {
+      const x = 60;
+      return { at: [x, arcY(x) + m.lift, ARC.depth], bend: [x + 16, arcY(x) + 30, ARC.depth + 18], side: 1 };
+    }
+    const [W, H, D] = PROFILE.size;
+    if (step.zone === 'pedge') {
+      const x = W * 0.7 + shiftAt(step.variant, H);
+      return { at: [x, H, D], bend: [x - 10, H + 24, D + 10], side: -1, what: '稜線' };
+    }
+    const x = W * 0.25 + shiftAt(step.variant, 15);
+    return { at: [x, 15, D], bend: [x + 10, H + 24, D + 10], side: 1, around: step.zone === 'psurf', what: '側面' };
+  }
+
+  buildCallout(step) {
+    if (!step.callout) return;
+    const sp = this.calloutSpec(step);
+    const a = new THREE.Vector3(...sp.at), b = new THREE.Vector3(...sp.bend);
+    const col = this.colors.ink;
+    const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: col, transparent: true, depthTest: false }));
+    ln.renderOrder = 34;
+    const dir = b.clone().sub(a).normalize();
+    const head = new THREE.Mesh(new THREE.ConeGeometry(1.1, 4, 12), new THREE.MeshBasicMaterial({ color: col, transparent: true, depthTest: false }));
+    head.position.copy(a).addScaledVector(dir, 2);
+    head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().negate());
+    head.renderOrder = 34;
+    this.simGroup.add(ln, head);
+    if (sp.around) {
+      const ring = label('', 'around');
+      ring.position.copy(b);
+      this.simGroup.add(ring);
+    }
+    const el = document.createElement('div');
+    el.className = 'callout';
+    el.innerHTML = `<div class="${sp.side > 0 ? 'r' : 'l'}">${step.callout}${sp.what ? `<span class="what">${t(sp.what)}</span>` : ''}</div>`;
+    const tag = new THREE.CSS2DObject(el);
+    tag.position.copy(b);
+    this.simGroup.add(tag);
+  }
+
   buildProfileZone(step, fill, edge) {
     fill.opacity = step.zone === 'psurf' ? 0.2 : 0.1;
     const [W, H, D] = PROFILE.size;
@@ -681,6 +726,7 @@ export class Viewer {
     this.stop();
     this.buildSims(step, applied);
     this.buildZone(step, applied.map(f => f.label));
+    this.buildCallout(step);
     const ghost = !!step.zone || step.model === 'tblock' || step.model === 'pinplate';
     this.mats.part.transparent = ghost;
     this.mats.part.opacity = ghost ? ({ pos: 0.35, prof: 0.6, pinplate: 0.45, pline: 0.5, psurf: 0.5, pedge: 0.5 }[step.zone || step.model] || 0.72) : 1;

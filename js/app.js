@@ -50,6 +50,7 @@ flat.forEach(s => {
   s.state = stateOf(s);
   if (s.actual && s.k === SETS[s.set].length) s.verdict = axisDeviation(s.actual);
   s.stab = stability(SETS[s.set].slice(0, s.k)) || (s.over ? OVER[s.over] : null);
+  if (s.zone) s.callout = fcf(s.zone, s.k);
   if (PROFILE_KIND[s.zone]) s.pverdict = profileDev(PROFILE_KIND[s.zone], s.k > 0, s.variant);
 });
 
