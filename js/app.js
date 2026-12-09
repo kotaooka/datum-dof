@@ -152,7 +152,7 @@ function go(i) {
   $('#progress').querySelectorAll('.dot').forEach(d => d.addEventListener('click', () => go(flat.findIndex(s => s.ci === step.ci && s.si === +d.dataset.si))));
   $('#title').textContent = t(step.title);
   renderOrder(step);
-  $('#body').innerHTML = step.body.map(p => `<p>${t(p)}</p>`).join('').replace(/<span data-fcf="(\w+):(\d)"><\/span>/g, (_, k, n) => fcf(k, +n));
+  $('#body').innerHTML = step.body.map(p => `<p${/^補足：/.test(p) ? ' class="note"' : ''}>${t(p)}</p>`).join('').replace(/<span data-fcf="(\w+):(\d)"><\/span>/g, (_, k, n) => fcf(k, +n));
   if (step.verdict) {
     const v = step.verdict;
     const dev = `<span class="num">φ${(v.dev * 2).toFixed(2)}</span>`;

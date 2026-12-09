@@ -248,6 +248,17 @@ with sync_playwright() as p:
       return far;
     }""")
     check('over-4：削りピンが、ずれた穴（半径 6）の中に収まる', fit is not None and fit <= 6, str(fit))
+    for key, cls, txt in [('over-3', 'ng', 'ずれ 0.4 mm ＞ すき間 0.2 mm'), ('over-4', 'ok', 'ずれ 0.4 mm：削った向きなので当たらない')]:
+        pg.evaluate(f"location.hash = '#{key}'")
+        pg.wait_for_timeout(200)
+        got = pg.evaluate("[...document.querySelectorAll('.labels .mark-l')].map(e => [e.className, e.textContent])")
+        check(f'{key}：C の穴のずれの表示', got == [['mark-l ' + cls, txt]], str(got))
+    notes = []
+    for i in range(1, 6):
+        pg.evaluate(f"location.hash = '#pline-{i}'")
+        pg.wait_for_timeout(150)
+        notes.append(pg.evaluate("[...document.querySelectorAll('#body p')].map(p => p.classList.contains('note'))"))
+    check('線の輪郭度の章：規格の補足は最後の段落だけ', all(n.count(True) <= 1 and (True not in n or n[-1]) for n in notes) and sum(n.count(True) for n in notes) == 4, str(notes))
     pg.evaluate("location.hash = '#over-2'")
     pg.wait_for_timeout(200)
     clamp = pg.evaluate("[...document.querySelectorAll('.labels .act-l')].map(e => e.textContent)")

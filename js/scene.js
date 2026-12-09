@@ -221,8 +221,8 @@ export class Viewer {
   resetView() {
     const t = { tblock: [30, 22, 22], block: [30, 18, 22], clampblock: [30, 22, 22], pinplate: [25, 8, 15], stepblock: [40, 10, 25], skew: [30, 18, 22], shaft: [45, 0, 0], plate: [25, 5, 15], posplate: [34, 6, 26], arcblock: [40, 22, 20] }[this.modelName] || [30, 18, 22];
     const target = new THREE.Vector3(...t);
-    const k = Math.max(1, 1.45 / (this.camera.aspect || 1.6)) * ({ posplate: 0.45, arcblock: 0.8, tblock: 0.8, pinplate: 0.6, stepblock: 0.6 }[this.modelName] || 1);
-    const [dx, dy, dz] = { tblock: [245, 70, 120], stepblock: [150, 75, 230] }[this.modelName] || [165, 120, 215];
+    const k = Math.max(1, 1.45 / (this.camera.aspect || 1.6)) * ({ posplate: 0.45, arcblock: 0.8, tblock: 0.8, pinplate: 0.78, stepblock: 0.5 }[this.modelName] || 1);
+    const [dx, dy, dz] = { tblock: [245, 70, 120], stepblock: [25, 32, 260], pinplate: [25, 240, 95] }[this.modelName] || [165, 120, 215];
     this.camera.position.set(target.x + dx * k, target.y + dy * k, target.z + dz * k);
     this.controls.target.copy(target);
     this.controls.update();
@@ -420,6 +420,7 @@ export class Viewer {
     this.zoneOuter.quaternion.identity();
     this.zonePivot = null;
     this.bands = null;
+    this.zoneAmp = [10, 14];
     if (!step.zone) return;
     const m = MODELS[step.model];
     const fill = new THREE.MeshBasicMaterial({ color: this.colors.zone, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
@@ -493,6 +494,7 @@ export class Viewer {
   }
 
   buildProfileZone(step, fill, edge) {
+    fill.opacity = step.zone === 'psurf' ? 0.2 : 0.1;
     const [W, H, D] = PROFILE.size;
     const e = PROFILE.tol / 2 * PROFILE.scale;
     const fixed = step.k > 0;
@@ -512,6 +514,7 @@ export class Viewer {
     if (step.zone === 'psurf') {
       const c = fixed ? 0 : PROFILE.step / 2 * PROFILE.scale;
       this.zonePivot = [pv[0] + c, pv[1], pv[2]];
+      this.zoneAmp = [3, 2.5];
       [-e, e].forEach(o => {
         const g = wallGeometry(-W / 2 - o, W / 2 + o, -D / 2 - o, D / 2 + o, -H / 2 - 1, H / 2 + 1);
         const sh = new THREE.Mesh(g, fill);
@@ -579,6 +582,23 @@ export class Viewer {
       const tag = label(t('押さえ板'), 'act-l');
       tag.position.set(-6, top + 8, 25);
       this.simGroup.add(plate, tag);
+    }
+    if (step.model === 'pinplate' && step.stab && step.stab.mark) {
+      const pz = poseFor(step.model, step).p;
+      const [px, pzz] = m.holes[1];
+      const hx = px + m.spread * m.dir[0] + pz[0], hz = pzz + m.spread * m.dir[1] + pz[2];
+      const y = pz[1] + m.thick + 0.5;
+      const col = step.stab.ok ? this.colors.ok : this.colors.ng;
+      const mat = new THREE.LineBasicMaterial({ color: col, transparent: true, depthTest: false });
+      const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(px, y, pzz), new THREE.Vector3(hx, y, hz)]), mat);
+      ln.renderOrder = 32;
+      const dotG = new THREE.SphereGeometry(0.7, 12, 8), dotM = new THREE.MeshBasicMaterial({ color: col, transparent: true, depthTest: false });
+      [[px, pzz], [hx, hz]].forEach(([x, z]) => { const d = new THREE.Mesh(dotG, dotM); d.position.set(x, y, z); d.renderOrder = 33; this.simGroup.add(d); });
+      const ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 48 }, (_, i) => new THREE.Vector3(hx + m.holeR * Math.cos(i / 48 * 2 * Math.PI), y, hz + m.holeR * Math.sin(i / 48 * 2 * Math.PI)))), mat);
+      ring.renderOrder = 32;
+      const tag = label(t(step.stab.mark), 'mark-l ' + (step.stab.ok ? 'ok' : 'ng'));
+      tag.position.set(hx + 4, y, hz + 12);
+      this.simGroup.add(ln, ring, tag);
     }
     const cset = m.contactsBy ? m.contactsBy[step.pose] : m.contacts;
     if (cset) applied.forEach(f => cset[f.label] && this.contacts(cset[f.label], f.label));
@@ -791,8 +811,8 @@ export class Viewer {
         const z = this.zoneOuter;
         z.position.set(...this.zonePivot);
         z.quaternion.identity();
-        if ('xyz'.includes(d)) z.position.add(AXIS_VEC[d].clone().multiplyScalar(s * 10));
-        else z.quaternion.setFromAxisAngle(AXIS_VEC[ROT_AXIS[d]], s * 14 * DEG);
+        if ('xyz'.includes(d)) z.position.add(AXIS_VEC[d].clone().multiplyScalar(s * this.zoneAmp[0]));
+        else z.quaternion.setFromAxisAngle(AXIS_VEC[ROT_AXIS[d]], s * this.zoneAmp[1] * DEG);
       } else {
         this.wiggle.position.set(...this.pivot);
         this.wiggle.quaternion.identity();
