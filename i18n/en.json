@@ -205,5 +205,6 @@
   "図面で外形線に指示線を当てると、それは線ではなく側面（面）を指します（JIS B 0021、ISO 1101）。線の輪郭度を当てても、対象は側面の上の、断面ごとの線です。": "On a drawing, a leader line touching an outline indicates the side face (a surface), not a line (JIS B 0021, ISO 1101). Even with profile of a line, the toleranced features are the lines in each section on that side face.",
   "補足：ISO 1101:2017 では、全周を指示した輪郭度に、公差域を1つとして扱う「CZ」などの指示を添えます。この例のように公差域の自由度がすべてデータムで止まっていれば、どれを添えても同じ意味になります。JIS B 0021:1998 には CZ などの指示はありません。": "Note: in ISO 1101:2017, a profile tolerance applied all around carries a modifier such as \"CZ\", which treats the zones as one. When every degree of freedom of the zone is constrained by datums, as here, any of these modifiers gives the same meaning. JIS B 0021:1998 has no CZ or similar modifiers.",
   "稜線": "Edge",
-  "側面": "Side face"
+  "側面": "Side face",
+  "データムが部品の6自由度をどう止めるか、位置度・面の輪郭度の公差域がどう決まるかを3Dで学ぶ": "Learn in 3D how datums constrain the 6 degrees of freedom of a part, and how the tolerance zones of position and profile of a surface are set"
 }

@@ -17,6 +17,7 @@ const ASSETS = [
   './js/models.js',
   './js/vendor/three.min.js',
   './manifest.webmanifest',
+  './en/manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',

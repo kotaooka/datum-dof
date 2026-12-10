@@ -406,6 +406,12 @@ with sync_playwright() as p:
         ctx, pg, errors = new_page(b, viewport={'width': w, 'height': h})
         pg.goto(URL + '#dof-1')
         pg.wait_for_selector('#view canvas')
+        for i in range(33):
+            pg.click('#nextBtn')
+            pg.wait_for_timeout(60)
+        pg.goto(URL + '#dof-1')
+        pg.reload()
+        pg.wait_for_selector('#view canvas')
         tops = set()
         for i in range(34):
             tops.add(round(pg.evaluate("document.querySelector('#nextBtn').getBoundingClientRect().top + scrollY")))
