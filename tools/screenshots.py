@@ -50,9 +50,10 @@ def open_page(b, w, h, scale, theme, hash_, lang=''):
     pg.goto(URL.replace('index.html', lang + 'index.html') + hash_)
     pg.wait_for_load_state('networkidle')
     pg.wait_for_selector('#view canvas')
-    ok = pg.evaluate("""async () => { await document.fonts.ready;
+    ok = pg.evaluate("""async (s) => { await document.fonts.ready;
+        await document.fonts.load("15px 'BIZ UDPGothic'", s);
         await document.fonts.load("500 15px 'IBM Plex Mono'", "1");
-        return [document.fonts.check("15px 'BIZ UDPGothic'", "データム"), document.fonts.check("500 15px 'IBM Plex Mono'", "1")]; }""")
+        return [document.fonts.check("15px 'BIZ UDPGothic'", s), document.fonts.check("500 15px 'IBM Plex Mono'", "1")]; }""", 'Datum' if lang else 'データム')
     assert all(ok), f'フォント未読込: {ok}'
     pg.mouse.move(0, 0)
     pg.wait_for_timeout(1500)
