@@ -19,6 +19,7 @@ js/scene.js              three.js の3Dの図（部品・実用データム形�
 js/vendor/three.min.js   three.js から使う部品だけをまとめたもの（tools/vendor_three.mjs で作る）
 sw.js                    オフライン用のキャッシュ処理（Service Worker）
 manifest.webmanifest     アプリとして追加するための設定
+en/manifest.webmanifest  英語版をアプリとして追加するための設定。tools/make-en.js が manifest.webmanifest と i18n/en.json から作る（手で直さない）
 icons/                   アプリアイコン（icon.svg から tools/make_icons.py で作る）
 og.png・og-en.png        SNS 共有用の画像（tools/make_og.py、英語版は --en で作る）
 README.en.md             英語の README（README.md と同じ内容にする）
@@ -26,7 +27,7 @@ docs/screenshots/        README 用のスクリーンショット（tools/screen
 design/                  最初のデザイン案とアイコン案
 tests/test.mjs           自由度の計算・説明文・寸法の整合と、英語版のテスト（Node）
 tests/e2e.py             ブラウザでの全手順の確認（Playwright）
-tools/make-en.js         英語版の en/index.html と js/i18n-en.js を作る。訳の無い文があると終了コード 1
+tools/make-en.js         英語版の en/index.html・en/manifest.webmanifest・js/i18n-en.js を作る。訳の無い文があると終了コード 1
 tools/i18n-scan.js       JS の文字列から日本語を含むものを集める（テストが使う）
 tools/check-en.js        日本語版と英語版を Playwright で開き、全手順の表示の一致と、英語版に日本語が残らないことを確かめる
 scripts/check-leaks.py   秘密情報・個人情報の漏れの検査

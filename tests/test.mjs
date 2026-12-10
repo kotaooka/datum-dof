@@ -157,6 +157,8 @@ const visible = html => html.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>|<s
 eq('英語版：index.html の文に全部訳がある', built.missing, []);
 eq('英語版：en/index.html が作り直されている', onDisk('en/index.html') === built.html, true);
 eq('英語版：js/i18n-en.js が作り直されている', onDisk('js/i18n-en.js') === built.js, true);
+const enMf = JSON.parse(built.manifest || '{}');
+eq('英語版：en/manifest.webmanifest が作り直されていて、英語で英語版を開く', [onDisk('en/manifest.webmanifest') === built.manifest, enMf.lang, JA.test(enMf.name + enMf.short_name + enMf.description), built.html.includes('<link rel="manifest" href="manifest.webmanifest">')], [true, 'en', false, true]);
 eq('英語版：en/index.html に日本語が残っていない（言語のリンクを除く）', visible(built.html).replace('>日本語</a>', '></a>').split('\n').filter(l => JA.test(l)), []);
 const lits = scan();
 eq('英語版：JS のテンプレート文字列に日本語を直接書かない', lits.templates.map(x => x.text), []);

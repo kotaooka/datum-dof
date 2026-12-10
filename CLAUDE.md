@@ -13,7 +13,7 @@ node tests/test.mjs
 python tests/e2e.py
 python scripts/check-leaks.py .
 ```
-- 画面の文・README を変えたら英語版も直す：`i18n/en.json` に訳を足して `node tools/make-en.js`、`node tools/check-en.js`（Playwright）を通し、`README.en.md` を `README.md` と同じ内容にする（docs/development.md の「英語版」）。`en/index.html` と `js/i18n-en.js` は生成物なので手で直さない。
+- 画面の文・README を変えたら英語版も直す：`i18n/en.json` に訳を足して `node tools/make-en.js`、`node tools/check-en.js`（Playwright）を通し、`README.en.md` を `README.md` と同じ内容にする（docs/development.md の「英語版」）。`en/index.html`・`en/manifest.webmanifest`・`js/i18n-en.js` は生成物なので手で直さない。
 - `tests/e2e.py` は Python 3.11 以上と Playwright（`pip install playwright` と `python -m playwright install chromium`）。Windows のコンソールでは `$env:PYTHONIOENCODING = "utf-8"` を先に設定すると日本語が化けない。
 - push の前に、qc-workbench-new-tool スキルの「push の前の確認」（`references/verify.md`）を行う。このリポジトリでは版番号が `sw.js` ではなく `version.js` にある（`sw.js` が `importScripts` で読み、キャッシュ名に使う）。公開ファイルを変えたら `version.js` を上げ、新しい公開ファイルは `sw.js` の `ASSETS` に足す。
 - 説明文・自由度の表・期待値を変えたときは、規格の照合（qc-workbench-new-tool の `references/standard-checker.md`）を別のエージェントに任せる。

@@ -67,6 +67,7 @@ window.I18N_EN = {
   "まだ横の位置 x と、上から見た向き v は自由です。形と、A からの高さ・傾きを規制します。": "The sideways location x and the orientation seen from above, v, are still free. This controls the form, and the height and tilt relative to A.",
   "データムが無い輪郭度は、形だけを規制します": "Profile without datums controls form only",
   "データムが部品の6自由度をどう止めるか、三平面データム系・円筒の軸・穴、データムの順番、位置度と面の輪郭度の公差域を、3Dの図で手順を追って学ぶ": "Learn step by step in 3D how datums constrain the 6 degrees of freedom of a part: the three-plane datum system, cylinder axes and holes, datum order, and the tolerance zones of position and profile of a surface",
+  "データムが部品の6自由度をどう止めるか、位置度・面の輪郭度の公差域がどう決まるかを3Dで学ぶ": "Learn in 3D how datums constrain the 6 degrees of freedom of a part, and how the tolerance zones of position and profile of a surface are set",
   "データムと6自由度の3D学習ツール｜3-2-1・位置度・輪郭度": "Datum Degrees of Freedom 3D Tool | 3-2-1, Position, Profile",
   "データムの順番は、どの面を一番信頼して部品を据えるかという設計の意図です。図面の記入枠の順のとおりに当てて測ります。": "The datum order expresses the design intent: which face is trusted most for locating the part. Place the part in the order given in the feature control frame, then measure.",
   "データムを参照しないので、公差域は面に合わせて自由に動かせます。図の動きで確かめてください。決まるのは形だけで、高さや傾きは規制しません。": "Because no datum is referenced, the tolerance zone can move freely to fit the surface. Watch the motion in the view. Only the form is controlled, not the height or tilt.",
